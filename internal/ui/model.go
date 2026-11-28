@@ -16,6 +16,7 @@ import (
 
 const (
 	animInterval = 130 * time.Millisecond // UI motion cadence
+	idleInterval = 800 * time.Millisecond // cadence when nothing is happening
 	sparkWindow  = 12                     // activity samples kept per session
 )
 
@@ -107,7 +108,25 @@ func (m Model) Init() tea.Cmd {
 // Motion runs faster than data: the UI animates at animInterval while
 // sources are polled only every refresh interval.
 func (m Model) animTick() tea.Cmd {
-	return tea.Tick(animInterval, func(t time.Time) tea.Msg { return animTickMsg(t) })
+	return tea.Tick(m.animCadence(), func(t time.Time) tea.Msg { return animTickMsg(t) })
+}
+
+// animCadence slows motion down when the fleet is at rest: the gradient
+// breathes slower and nobody notices, but the idle CPU drops several-fold.
+// The open sea keeps full speed (the motion is the point), and so does a
+// pending flash so its countdown isn't stretched.
+// ponytail: terminal focus isn't detected; Bubble Tea's focus reporting
+// (tea.WithReportFocus) could add it if idle-but-focused needs full speed.
+func (m Model) animCadence() time.Duration {
+	if m.monitor || m.flashFrames > 0 {
+		return animInterval
+	}
+	for _, s := range m.sessions {
+		if s.Status == fleet.StatusWorking || s.Status == fleet.StatusNeedsYou {
+			return animInterval
+		}
+	}
+	return idleInterval
 }
 
 func (m Model) dataTick() tea.Cmd {
