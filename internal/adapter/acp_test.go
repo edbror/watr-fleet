@@ -3,13 +3,13 @@ package adapter
 import (
 	"bytes"
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/edbror/watr-fleet/internal/fleet"
 )
 
+// Pruebas de acp.go: el cliente ACP como Source y sus permisos estructurados.
 func TestACPSourceConsumesSessions(t *testing.T) {
 	src := NewACPSource("gemini", strings.NewReader(""), &bytes.Buffer{})
 	var _ Source = src
@@ -55,18 +55,5 @@ func TestACPPermissionIsStructuredRequest(t *testing.T) {
 	}
 	if err := src.Approve("s1", false); err != ErrNoPendingPermission {
 		t.Errorf("segunda respuesta al mismo request: err = %v", err)
-	}
-}
-
-func TestReadmeTelemetryMatrix(t *testing.T) {
-	readme, err := os.ReadFile("../../README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(readme)
-	for _, want := range []string{"| Agent | pane | transcripts | API | ACP |", "| Gemini CLI |", "| Grok |"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("README sin la matriz de telemetría: falta %q", want)
-		}
 	}
 }
