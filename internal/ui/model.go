@@ -3,12 +3,14 @@ package ui
 
 import (
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"sort"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/harmonica"
 	"github.com/edbror/watr-fleet/internal/adapter"
 	"github.com/edbror/watr-fleet/internal/fleet"
 	"github.com/edbror/watr-fleet/internal/notify"
@@ -67,6 +69,55 @@ type Model struct {
 	confirmKill string    // target awaiting a second 'x' press
 	monitor     bool      // 'm' toggles the ambient sci-fi monitor view
 	loading     bool      // a snapshot is in flight; don't start another
+
+	theme   int                     // index into themes; 't' cycles
+	cursorY spring                  // drawn cursor row, landing on cursor
+	sea     spring                  // OPEN SEA swell energy, chasing burn rate
+	pills   map[fleet.Agent]*spring // agent pill reveal 0→1 as it enters
+}
+
+// motion is one spring for every transition, stepped once per anim tick.
+// Under-damped on purpose: things overshoot a touch and settle — inertia.
+var motion = harmonica.NewSpring(animInterval.Seconds(), 7.0, 0.45)
+
+type spring struct{ pos, vel float64 }
+
+func (s *spring) step(target float64) { s.pos, s.vel = motion.Update(s.pos, s.vel, target) }
+
+// advanceMotion steps every spring toward its target.
+func (m *Model) advanceMotion() {
+	m.cursorY.step(float64(m.cursor))
+	m.sea.step(math.Min(float64(m.burnPerMinute())/1_500_000.0, 1.0))
+	for _, p := range m.pills {
+		p.step(1)
+	}
+}
+
+// trackPills starts a spring for each agent newly on screen and forgets
+// the gone ones, so an agent that returns enters again.
+func (m *Model) trackPills() {
+	if m.pills == nil {
+		m.pills = map[fleet.Agent]*spring{}
+	}
+	seen := map[fleet.Agent]bool{}
+	for _, s := range m.sessions {
+		seen[s.Agent] = true
+		if m.pills[s.Agent] == nil {
+			m.pills[s.Agent] = &spring{}
+		}
+	}
+	for a := range m.pills {
+		if !seen[a] {
+			delete(m.pills, a)
+		}
+	}
+}
+
+// WithTheme selects the starting palette by name (fleet.toml `theme`).
+func (m Model) WithTheme(name string) Model {
+	m.theme = themeIndex(name)
+	applyTheme(themes[m.theme])
+	return m
 }
 
 // WithNotifier enables out-of-terminal escalation for blocked sessions.
@@ -141,6 +192,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animTickMsg:
 		m.frame++
 		m.advanceVoyage()
+		m.advanceMotion()
 		if m.flashFrames > 0 {
 			m.flashFrames--
 			if m.flashFrames == 0 {
@@ -156,6 +208,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err == nil {
 			m.sessions = msg.sessions
 			m.recordActivity()
+			m.trackPills()
 			m.escalateBlocked()
 			m.applySort()
 			m.clampCursor()
@@ -260,6 +313,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.dashboard = !m.dashboard
 	case "m":
 		m.monitor = !m.monitor
+	case "t":
+		m.theme = (m.theme + 1) % len(themes)
+		applyTheme(themes[m.theme])
+		m.flash = "theme " + themes[m.theme].Name
+		m.flashFrames = 20
 	case "y":
 		return m.answerSelected(true)
 	case "N":
