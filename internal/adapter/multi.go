@@ -128,7 +128,7 @@ func enrich(base, extra fleet.Session) fleet.Session {
 		base.LastActive = extra.LastActive
 	}
 	if base.Target == "" {
-		base.Target = extra.Target
+		base.Target, base.Terminal = extra.Target, extra.Terminal
 	}
 	return base
 }

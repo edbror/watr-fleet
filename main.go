@@ -75,16 +75,21 @@ func applyConfig(cfg config.Config) {
 	}
 }
 
-// buildSource composes the fleet view: tmux discovers panes, and the
+// buildSource composes the fleet view: tmux and native terminals
+// (iTerm2/Kitty/WezTerm, when installed) discover sessions, and the
 // Claude Code source enriches matching sessions with real telemetry.
 func buildSource(demo bool, seed int64, claudeRoot, hookLogPath string) (adapter.Source, error) {
 	if demo {
 		return adapter.NewDemoFleet(seed), nil
 	}
+	sources := adapter.NativeTerminalSources()
 	tmux, err := adapter.NewTmuxSource()
-	if err != nil {
+	if err != nil && len(sources) == 0 {
 		return nil, err
 	}
+	if err == nil {
+		sources = append([]adapter.Source{tmux}, sources...)
+	}
 	claude := adapter.NewClaudeSource(claudeRoot, adapter.NewHookLog(hookLogPath))
-	return adapter.NewMultiSource(tmux, claude), nil
+	return adapter.NewMultiSource(append(sources, claude)...), nil
 }
