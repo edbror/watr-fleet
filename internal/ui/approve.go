@@ -25,10 +25,13 @@ func approvalKeys(agent fleet.Agent, approve bool) []string {
 		}
 		return []string{"Escape"}
 	case fleet.AgentOpenCode:
+		// OpenCode v1.18.34 renders buttons, not y/n: "Allow once" is the
+		// highlighted default, so Enter approves; Escape rejects and the
+		// session keeps answering. Measured against a real prompt (WE-1236).
 		if approve {
-			return []string{"y"}
+			return []string{"Enter"}
 		}
-		return []string{"n"}
+		return []string{"Escape"}
 	default:
 		if approve {
 			return []string{"y", "Enter"}
@@ -38,8 +41,9 @@ func approvalKeys(agent fleet.Agent, approve bool) []string {
 }
 
 // ErrPuertaDeConfianza says the pane is on a screen this feature must not
-// answer. Measured against Claude Code v2.1.316 (WE-553).
-var ErrPuertaDeConfianza = errors.New("folder trust screen: answer it inside the pane")
+// answer. Measured against Claude Code v2.1.316 (WE-553) and OpenCode
+// v1.18.34 (WE-1236).
+var ErrPuertaDeConfianza = errors.New("trust screen or update modal: answer it inside the pane")
 
 // enLaPuertaDeConfianza reports whether the pane is showing Claude Code's
 // first-run folder prompt.
@@ -52,8 +56,16 @@ var ErrPuertaDeConfianza = errors.New("folder trust screen: answer it inside the
 //
 // On top of that the highlighted default is "No, exit", so there is no safe
 // keystroke to send blind. The honest answer is to refuse and say so.
+//
+// OpenCode's "Update Available" modal is the same kind of hole: Skip/Confirm
+// buttons that ignore y/n, and the Enter that approves a permission would
+// press whichever button is highlighted, maybe the one that updates.
+//
+// ponytail: a denylist grows one screen at a time; the way out is to answer
+// only when the adapter's detector sees a known prompt (left for later).
 func enLaPuertaDeConfianza(paneTail string) bool {
-	return strings.Contains(paneTail, "I trust this folder")
+	return strings.Contains(paneTail, "I trust this folder") ||
+		strings.Contains(paneTail, "Update Available")
 }
 
 // capturarPane reads the tail of a pane. The adapter has its own capture for
@@ -70,12 +82,10 @@ func capturarPane(target string) (string, error) {
 // It looks before it types: a pane can be blocked on something that is not a
 // permission prompt, and the keystrokes that answer one can destroy the other.
 func sendAnswer(s fleet.Session, approve bool) error {
-	if s.Agent == fleet.AgentClaude {
-		// A capture that fails is not a reason to refuse: the send below will
-		// fail too, and with a better message.
-		if tail, err := capturarPane(s.Target); err == nil && enLaPuertaDeConfianza(tail) {
-			return ErrPuertaDeConfianza
-		}
+	// A capture that fails is not a reason to refuse: the send below will
+	// fail too, and with a better message.
+	if tail, err := capturarPane(s.Target); err == nil && enLaPuertaDeConfianza(tail) {
+		return ErrPuertaDeConfianza
 	}
 	args := append([]string{"send-keys", "-t", s.Target}, approvalKeys(s.Agent, approve)...)
 	return exec.Command("tmux", args...).Run()
