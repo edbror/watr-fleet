@@ -183,7 +183,7 @@ func answerFlash(r answerResultMsg) string {
 	// "couldn't reach" here would send the user looking for a network
 	// problem that isn't there.
 	if errors.Is(r.err, ErrPuertaDeConfianza) {
-		return "⚠ " + r.project + " is on a trust screen or update modal — open it and answer there"
+		return "⚠ " + r.project + " is on the folder trust screen — open it and answer there"
 	}
 	if r.err != nil {
 		return "⚠ couldn't reach " + r.project
