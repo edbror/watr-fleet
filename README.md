@@ -56,6 +56,19 @@ fleet manages sessions for you (tmux under the hood, never in your face): `n` la
 - **tmux**: discovers 24+ agent CLIs by process name *and* by process tree — node/python/bun-launched agents are identified by their script, not hidden behind the interpreter.
 - **Roadmap**: Grok Build (headless JSON + ACP), OpenCode server API, ACP as the universal layer.
 
+### Telemetry matrix
+
+What fleet reads per agent. `ACP` = [Agent Client Protocol](https://agentclientprotocol.com): state, tokens and permission requests arrive structured over JSON-RPC (`internal/adapter/acp.go`), so remote approval answers the request instead of sending keys.
+
+| Agent | pane | transcripts | API | ACP |
+|---|---|---|---|---|
+| Claude Code | ✓ | ✓ | — | — |
+| Gemini CLI | ✓ | — | — | adapter ready, not wired |
+| Grok Build | ✓ | — | — | adapter ready, not wired |
+| OpenCode | ✓ | — | roadmap | — |
+| Codex | ✓ | — | — | — |
+| Other CLIs (aider, …) | ✓ | — | — | — |
+
 ## Notifications
 
 When a session stays blocked past the threshold, fleet escalates: macOS/Linux system notification, optional shell command (sounds!), optional [ntfy.sh](https://ntfy.sh) push to your phone. Configure in `~/.config/fleet/fleet.toml`.
