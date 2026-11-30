@@ -7,10 +7,7 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io"
-	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -45,17 +42,6 @@ func main() {
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fleet: bad config:", err)
-		os.Exit(1)
-	}
-	// The dashboard owns the terminal: logs (e.g. unknown-model pricing) go
-	// to fleet.log next to fleet.toml.
-	if f, err := tea.LogToFile(filepath.Join(filepath.Dir(*configPath), "fleet.log"), "fleet"); err == nil {
-		defer f.Close()
-	} else {
-		log.SetOutput(io.Discard)
-	}
-	if err := adapter.LoadPricingFile(filepath.Join(filepath.Dir(*configPath), "pricing.json")); err != nil {
-		fmt.Fprintln(os.Stderr, "fleet: bad pricing:", err)
 		os.Exit(1)
 	}
 	applyConfig(cfg)

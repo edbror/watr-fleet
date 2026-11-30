@@ -1,11 +1,12 @@
 package adapter
 
 import (
-	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -19,23 +20,39 @@ type modelPricing struct {
 	CacheWrite float64 `json:"cache_write"`
 }
 
-// embeddedPricing is the versioned default table, keyed by model family or
-// model-name substring. A pricing.json next to fleet.toml overrides it per
-// key without a rebuild; [pricing] in fleet.toml wins over both.
+// embeddedPricing ships in the binary and mirrors the repo's versioned
+// pricing.json (a test keeps them equal). Drop an edited copy at
+// ~/.config/fleet/pricing.json to update prices without a rebuild; it
+// merges per key, and [pricing] in fleet.toml still wins over both.
 // ponytail: no remote fetch — zero network by default; an opt-in fetcher
 // would just write that local pricing.json.
-//
-//go:embed pricing.json
-var embeddedPricing []byte
+const embeddedPricing = `{
+  "opus":   {"input": 15, "output": 75, "cache_read": 1.50, "cache_write": 18.75},
+  "sonnet": {"input": 3,  "output": 15, "cache_read": 0.30, "cache_write": 3.75},
+  "haiku":  {"input": 1,  "output": 5,  "cache_read": 0.10, "cache_write": 1.25}
+}`
 
-var pricingTable = mustParsePricing(embeddedPricing)
+// pricingTable loads at package init, before main applies fleet.toml.
+var pricingTable = loadPricing(fleetDir("pricing.json"))
 
-func mustParsePricing(data []byte) map[string]modelPricing {
-	t, err := parsePricing(data)
+func loadPricing(localPath string) map[string]modelPricing {
+	t, err := parsePricing([]byte(embeddedPricing))
 	if err != nil {
-		panic("adapter: embedded pricing.json: " + err.Error())
+		panic("adapter: embedded pricing: " + err.Error())
+	}
+	if err := mergePricingFile(t, localPath); err != nil {
+		pricingLog().Printf("pricing: ignoring %v", err)
 	}
 	return t
+}
+
+// fleetDir resolves a file under ~/.config/fleet, next to fleet.toml.
+func fleetDir(name string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "fleet", name)
 }
 
 func parsePricing(data []byte) (map[string]modelPricing, error) {
@@ -50,9 +67,12 @@ func parsePricing(data []byte) (map[string]modelPricing, error) {
 	return t, nil
 }
 
-// LoadPricingFile merges a local pricing.json over the table. A missing
-// file keeps the embedded prices.
-func LoadPricingFile(path string) error {
+// mergePricingFile overlays a local pricing.json on t. A missing file keeps
+// the embedded prices.
+func mergePricingFile(t map[string]modelPricing, path string) error {
+	if path == "" {
+		return nil
+	}
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -60,14 +80,31 @@ func LoadPricingFile(path string) error {
 	if err != nil {
 		return err
 	}
-	t, err := parsePricing(data)
+	local, err := parsePricing(data)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
-	for k, p := range t {
-		pricingTable[k] = p
+	for k, p := range local {
+		t[k] = p
 	}
 	return nil
+}
+
+var (
+	logOnce sync.Once
+	logger  *log.Logger
+)
+
+// pricingLog writes to ~/.config/fleet/fleet.log: the dashboard owns the
+// terminal, so stderr would garble it.
+func pricingLog() *log.Logger {
+	logOnce.Do(func() {
+		logger = log.New(io.Discard, "fleet ", log.LstdFlags)
+		if f, err := os.OpenFile(fleetDir("fleet.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+			logger.SetOutput(f)
+		}
+	})
+	return logger
 }
 
 // OverridePricing replaces one model family's (or model's) rates (fleet.toml).
@@ -94,7 +131,7 @@ func pricingFor(model string) modelPricing {
 		return pricingTable[best]
 	}
 	if _, seen := warnedModels.LoadOrStore(lower, true); !seen {
-		log.Printf("pricing: model %q not found in pricing table, using sonnet rates", model)
+		pricingLog().Printf("pricing: model %q not found in pricing table, using sonnet rates", model)
 	}
 	return pricingTable["sonnet"]
 }
