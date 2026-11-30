@@ -14,6 +14,7 @@ type Config struct {
 	Agents  map[string]AgentConfig `toml:"agents"`
 	Pricing map[string]PriceConfig `toml:"pricing"`
 	Notify  NotifyConfig           `toml:"notify"`
+	Theme   string                 `toml:"theme"` // deep, synthwave, matrix, paper
 }
 
 // AgentConfig registers a custom agent or overrides a built-in one.
