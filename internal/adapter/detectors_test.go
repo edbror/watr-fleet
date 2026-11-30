@@ -6,6 +6,7 @@ import (
 	"github.com/edbror/watr-fleet/internal/fleet"
 )
 
+// Prueba el mapa detectors de tmux.go.
 // ponytail: fixtures are representative of each CLI's documented UI, not yet
 // WE-544 captures; replace the pane strings when the real ones arrive.
 var agentPanes = map[fleet.Agent]struct{ needsYou, working, errored, narration string }{
