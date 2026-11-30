@@ -143,6 +143,50 @@ var (
 			working:  regexp.MustCompile(`(esc to interrupt|✻|✳|(?i:thinking|pondering|crafting|wrangling))`),
 			errored:  regexp.MustCompile(`(?i)(api error|rate limit reached|context left until)`),
 		},
+		// ponytail: regexes below come from each CLI's documented approval UI,
+		// not yet from WE-544 captures; swap fixtures in detect_test.go when they land.
+		// needsYou is anchored on the prompt shape (choice list / [y/n]), never a bare
+		// "allow"/"permission", so agents narrating those words stay quiet.
+		fleet.AgentPi: {
+			needsYou: regexp.MustCompile(`(?im)(\[y/n\]|\(y/n\)|^\s*(allow|approve) .+\?\s*$)`),
+			working:  regexp.MustCompile(`(?i)(esc to interrupt|working\.\.\.|thinking\.\.\.|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?im)(^\s*error:|api error|rate limit)`),
+		},
+		fleet.AgentGrok: {
+			needsYou: regexp.MustCompile(`(?i)(\[y/n\]|\(y/n\)|do you want to (proceed|allow|run)|❯\s*1\.\s*yes)`),
+			working:  regexp.MustCompile(`(?i)(esc to interrupt|thinking|generating|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?im)(^\s*error:|api error|rate limit)`),
+		},
+		"kimi": {
+			needsYou: regexp.MustCompile(`(?im)(approve (once|for this session)|\[y/n\]|requesting approval|^\s*[❯>]\s*1\.\s*(approve|yes))`),
+			working:  regexp.MustCompile(`(?i)(thinking|ctrl-c to interrupt|esc to interrupt|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?im)(^\s*error:|api error|rate limit|connection error)`),
+		},
+		"hermes": {
+			needsYou: regexp.MustCompile(`(?i)(dangerous command|\[o\]nce.*\[s\]ession.*\[a\]lways.*\[d\]eny|\[y/n\]|choice \[)`),
+			working:  regexp.MustCompile(`(?i)(thinking|working|ctrl\+c to interrupt|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?im)(^\s*error:|api error|rate limit)`),
+		},
+		"codex": {
+			needsYou: regexp.MustCompile(`(?i)(would you like to run the following command|do you want to approve|allow codex to|❯\s*1\.\s*yes|press enter to confirm)`),
+			working:  regexp.MustCompile(`(?i)(esc to interrupt|working \(\d+s)`),
+			errored:  regexp.MustCompile(`(?im)(^\s*■|stream error|rate limit|usage limit)`),
+		},
+		"qwen": {
+			needsYou: regexp.MustCompile(`(?i)(allow once|allow always|do you want to (proceed|make these changes|execute)|apply this change\?|❯\s*1\.\s*yes)`),
+			working:  regexp.MustCompile(`(?i)(esc to cancel|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?im)(^\s*✕|api error|rate limit|quota exceeded)`),
+		},
+		"kiro": {
+			needsYou: regexp.MustCompile(`(?im)(allow this action\?|\[y/n/t\]|\[y/n\]|trust all tools|^\s*t\s*=\s*trust)`),
+			working:  regexp.MustCompile(`(?i)(thinking\.\.\.|using tool:|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?im)(^\s*error:|amazon q is having trouble|rate limit|throttl)`),
+		},
+		"crush": {
+			needsYou: regexp.MustCompile(`(?i)(permission required|allow for session)`),
+			working:  regexp.MustCompile(`(?i)(esc to cancel|generating|thinking|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|[▰▱]{3,})`),
+			errored:  regexp.MustCompile(`(?im)(^\s*error:|api error|rate limit)`),
+		},
 		fleet.AgentOpenCode: {
 			needsYou: regexp.MustCompile(`(?i)(\[y/n\]|permission|approve|allow this)`),
 			working:  regexp.MustCompile(`(?i)(working|thinking|generating|⣾|⣽|⣻|◍)`),
