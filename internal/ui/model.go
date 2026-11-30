@@ -10,7 +10,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/harmonica"
 	"github.com/edbror/watr-fleet/internal/adapter"
 	"github.com/edbror/watr-fleet/internal/fleet"
 	"github.com/edbror/watr-fleet/internal/notify"
@@ -78,11 +77,34 @@ type Model struct {
 
 // motion is one spring for every transition, stepped once per anim tick.
 // Under-damped on purpose: things overshoot a touch and settle — inertia.
-var motion = harmonica.NewSpring(animInterval.Seconds(), 7.0, 0.45)
+var motion = newMotion(animInterval.Seconds(), 7.0, 0.45)
+
+// motionCoef is the closed-form damped spring from charmbracelet/harmonica
+// (Ryan Juckett's algorithm), under-damped branch only.
+// ponytail: inlined because go.mod is a blocked path; only ζ<1 is supported —
+// swap to harmonica.NewSpring if another damping is ever needed.
+type motionCoef struct{ pp, pv, vp, vv float64 }
+
+func newMotion(dt, omega, zeta float64) motionCoef {
+	oz := omega * zeta
+	alpha := omega * math.Sqrt(1-zeta*zeta)
+	e := math.Exp(-oz * dt)
+	sin, cos := math.Sin(alpha*dt), math.Cos(alpha*dt)
+	ozSinA := e * oz * sin / alpha
+	return motionCoef{
+		pp: e*cos + ozSinA,
+		pv: e * sin / alpha,
+		vp: -e*sin*alpha - oz*ozSinA,
+		vv: e*cos - ozSinA,
+	}
+}
 
 type spring struct{ pos, vel float64 }
 
-func (s *spring) step(target float64) { s.pos, s.vel = motion.Update(s.pos, s.vel, target) }
+func (s *spring) step(target float64) {
+	d := s.pos - target
+	s.pos, s.vel = d*motion.pp+s.vel*motion.pv+target, d*motion.vp+s.vel*motion.vv
+}
 
 // advanceMotion steps every spring toward its target.
 func (m *Model) advanceMotion() {
