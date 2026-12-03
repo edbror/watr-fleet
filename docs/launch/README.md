@@ -32,7 +32,7 @@ de semana. Martes a jueves por la mañana es la ventana.
 
 ## Línea de honestidad — va en todos lados
 
-**v0.10.6, pre-release.** La telemetría profunda (tokens, costo y presión de
+**v0.10.9, pre-release.** La telemetría profunda (tokens, costo y presión de
 contexto reales) hoy sale de Claude Code, porque sus transcripts están en disco
 y se pueden parsear. Los otros 24+ CLIs se detectan por tmux: presencia y
 actividad. Decirlo de frente gana más de lo que cuesta, y en HN lo contrario se
@@ -52,5 +52,5 @@ castiga.
 - ~~Falta un frame que explique el producto sin leer~~ — hecho. `docs/list.png` a 1270×760 con la cola NEEDS YOU poblada; el demo siembra una sesión bloqueada hace 4 minutos, así que el frame se explica solo sin anotarlo.
 - **Las imágenes se regeneran con `docs/tapes/regen.sh <tag>`** (VHS). Hacerlo en cada release: el header de fleet muestra la versión, así que las capturas envejecen solas — `dashboard.png` llevaba mostrando `v0.8`.
 - **`tour.gif` y `launcher.png` siguen viejos.** No tienen tape; el tour necesita decidir qué recorrido enseña. Ninguno se usa en el README ni en la galería, así que no bloquean.
-- **No hay CI en pull requests.** `release.yml` corre solo con tags: nada valida un PR antes del merge. Un workflow de `go test` es media hora y evita taguear un release roto.
+- ~~No hay CI en pull requests~~ — hecho: `ci.yml` corre `go vet`, `go build` y `go test -race` en cada PR y en main.
 - **Cuenta de Reddit con karma suficiente** para postear en r/commandline y r/golang. Los dos filtran cuentas nuevas.
