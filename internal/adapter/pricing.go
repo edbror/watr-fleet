@@ -100,7 +100,9 @@ var (
 func pricingLog() *log.Logger {
 	logOnce.Do(func() {
 		logger = log.New(io.Discard, "fleet ", log.LstdFlags)
-		if f, err := os.OpenFile(fleetDir("fleet.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		path := fleetDir("fleet.log")
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 			logger.SetOutput(f)
 		}
 	})

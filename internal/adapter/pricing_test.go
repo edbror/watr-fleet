@@ -11,9 +11,11 @@ import (
 	"testing"
 )
 
-// withPricingTable restores the global table after a test mutates it.
+// withPricingTable swaps in the embedded-only table, so a developer's
+// ~/.config/fleet/pricing.json can't skew results, and restores it after.
 func withPricingTable(t *testing.T) {
-	saved := maps.Clone(pricingTable)
+	saved := pricingTable
+	pricingTable = loadPricing("")
 	t.Cleanup(func() { pricingTable = saved })
 }
 
@@ -64,13 +66,14 @@ func TestPricingDefaultsToEmbeddedWithoutNetwork(t *testing.T) {
 }
 
 func TestUnknownModelFallsBackToSonnetAndLogs(t *testing.T) {
+	withPricingTable(t)
 	var buf bytes.Buffer
 	logOnce.Do(func() {})
 	saved := logger
 	logger = log.New(&buf, "", 0)
 	t.Cleanup(func() { logger = saved })
 
-	if got := pricingFor("grok-mystery-9"); got != pricingTable["sonnet"] {
+	if got := pricingFor("grok-mystery-9"); got != (modelPricing{3, 15, 0.30, 3.75}) {
 		t.Fatalf("unknown model = %+v, want sonnet", got)
 	}
 	if !strings.Contains(buf.String(), `model "grok-mystery-9" not found`) {
