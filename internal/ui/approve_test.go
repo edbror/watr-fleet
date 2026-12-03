@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/edbror/watr-fleet/internal/fleet"
@@ -74,5 +75,14 @@ func TestSendAnswerSeNiegaAnteElModalEnUnPaneReal(t *testing.T) {
 	s := fleet.Session{Agent: fleet.AgentOpenCode, Target: sesion}
 	if err := sendAnswer(s, true); !errors.Is(err, ErrPuertaDeConfianza) {
 		t.Errorf("sendAnswer = %v, tenía que negarse ante el modal", err)
+	}
+}
+
+// Si el bloqueo es el modal de actualización, el aviso no puede mandar al
+// usuario a buscar una pantalla de confianza que no está ahí.
+func TestElAvisoNombraElModalDeActualizacion(t *testing.T) {
+	aviso := answerFlash(answerResultMsg{project: "aoe_X", err: ErrPuertaDeConfianza})
+	if !strings.Contains(aviso, "update modal") {
+		t.Errorf("aviso = %q, tenía que nombrar el modal de actualización", aviso)
 	}
 }
