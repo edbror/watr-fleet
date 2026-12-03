@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/edbror/watr-fleet/internal/adapter"
 	"github.com/edbror/watr-fleet/internal/fleet"
 )
@@ -57,33 +57,34 @@ func TestLaAnimacionSoloSeFrenaEnReposo(t *testing.T) {
 	}
 }
 
-// WE-557 criterio 2: el caché no cambia ni un byte de lo que se pinta, y
-// OPEN SEA y el dashboard salen idénticos con el caché frío y caliente.
-func TestElCacheDeEstilosNoCambiaLoQueSeVe(t *testing.T) {
-	for _, c := range []struct {
-		fg   string
-		bold bool
-		text string
-	}{{colDeep, true, "▓"}, {"#123456", false, "≈"}, {colViolet, false, "▰"}} {
-		want := lipgloss.NewStyle().Foreground(lipgloss.Color(c.fg)).Bold(c.bold).Render(c.text)
-		for i := 0; i < 2; i++ {
-			if got := paint(c.fg, c.bold, c.text); got != want {
-				t.Fatalf("paint(%q,%v,%q) = %q, lipgloss da %q", c.fg, c.bold, c.text, got, want)
-			}
-		}
+// WE-557 criterio 2 (revisión): el tick lento no frena los springs. Al mover
+// el cursor la cadencia vuelve a 130ms hasta que el cursor aterriza, y solo
+// entonces baja a la de reposo; igual con una pill que entra.
+func TestLaCadenciaSigueRapidaMientrasUnSpringSeMueve(t *testing.T) {
+	m := flotaQuieta()
+	if got := m.animCadence(); got != idleInterval {
+		t.Fatalf("flota quieta a %v, se esperaba %v", got, idleInterval)
 	}
-	for _, vista := range []string{"lista", "dashboard", "open sea"} {
-		m := flotaQuieta()
-		m.sessions[0].Status = fleet.StatusWorking
-		m.dashboard = vista == "dashboard"
-		m.monitor = vista == "open sea"
-		m.frame = 17
-		paintMu.Lock()
-		paintCache = map[paintKey]string{}
-		paintMu.Unlock()
-		frio, caliente := m.View(), m.View()
-		if frio != caliente {
-			t.Errorf("%s: el frame con caché caliente difiere del frío", vista)
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = next.(Model)
+	ticks := 0
+	for ; m.animCadence() == animInterval; ticks++ {
+		if ticks > 40 {
+			t.Fatalf("el cursor no se asentó en %d ticks (pos %.4f vel %.4f)", ticks, m.cursorY.pos, m.cursorY.vel)
 		}
+		next, _ = m.Update(animTickMsg(time.Now()))
+		m = next.(Model)
+	}
+	if ticks < 5 {
+		t.Fatalf("j con flota quieta mantuvo 130ms solo %d ticks; el glide quedó a cadencia lenta", ticks)
+	}
+	if got := m.animCadence(); got != idleInterval || int(m.cursorY.pos+0.5) != 1 {
+		t.Errorf("tras aterrizar: cadencia %v, cursorY %.3f; se esperaba %v en la fila 1", got, m.cursorY.pos, idleInterval)
+	}
+
+	m = flotaQuieta()
+	m.pills = map[fleet.Agent]*spring{fleet.AgentClaude: {}}
+	if got := m.animCadence(); got != animInterval {
+		t.Errorf("con una pill entrando el tick va a %v, se esperaba %v", got, animInterval)
 	}
 }

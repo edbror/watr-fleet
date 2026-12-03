@@ -107,10 +107,33 @@ func (s *spring) step(target float64) {
 	s.pos, s.vel = d*motion.pp+s.vel*motion.pv+target, d*motion.vp+s.vel*motion.vv
 }
 
+// atRest reports whether the spring has settled on target to the eye.
+func (s spring) atRest(target float64) bool {
+	return math.Abs(s.pos-target) < 1e-3 && math.Abs(s.vel) < 1e-3
+}
+
+func (m Model) seaTarget() float64 {
+	return math.Min(float64(m.burnPerMinute())/1_500_000.0, 1.0)
+}
+
+// springsAtRest is false while any spring is still travelling; the slow
+// idle tick would stretch its glide (motion is stepped per tick).
+func (m Model) springsAtRest() bool {
+	if !m.cursorY.atRest(float64(m.cursor)) || !m.sea.atRest(m.seaTarget()) {
+		return false
+	}
+	for _, p := range m.pills {
+		if !p.atRest(1) {
+			return false
+		}
+	}
+	return true
+}
+
 // advanceMotion steps every spring toward its target.
 func (m *Model) advanceMotion() {
 	m.cursorY.step(float64(m.cursor))
-	m.sea.step(math.Min(float64(m.burnPerMinute())/1_500_000.0, 1.0))
+	m.sea.step(m.seaTarget())
 	for _, p := range m.pills {
 		p.step(1)
 	}
@@ -187,11 +210,14 @@ func (m Model) animTick() tea.Cmd {
 // animCadence slows motion down when the fleet is at rest: the gradient
 // breathes slower and nobody notices, but the idle CPU drops several-fold.
 // The open sea keeps full speed (the motion is the point), and so does a
-// pending flash so its countdown isn't stretched.
+// pending flash so its countdown isn't stretched, and so does any spring
+// still in flight (j/k would glide six times slower at the idle tick).
 // ponytail: terminal focus isn't detected; Bubble Tea's focus reporting
 // (tea.WithReportFocus) could add it if idle-but-focused needs full speed.
+// ponytail: a key pressed at rest waits for the pending slow tick (≤800ms)
+// before the glide starts; tagging ticks with a generation would cut it.
 func (m Model) animCadence() time.Duration {
-	if m.monitor || m.flashFrames > 0 {
+	if m.monitor || m.flashFrames > 0 || !m.springsAtRest() {
 		return animInterval
 	}
 	for _, s := range m.sessions {
