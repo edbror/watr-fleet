@@ -52,7 +52,7 @@ fleet manages sessions for you (tmux under the hood, never in your face): `n` la
 
 ## Telemetry sources
 
-- **Claude Code**: transcripts (`~/.claude/projects`) give real tokens, cost and context pressure. Optional hooks give exact needs-you signals (see `fleet.example.toml` and README section below).
+- **Claude Code**: transcripts (`~/.claude/projects`) give real tokens, cost and context pressure. Optional hooks give exact needs-you signals (see [Claude Code hooks](#claude-code-hooks) below).
 - **tmux**: discovers 24+ agent CLIs by process name *and* by process tree — node/python/bun-launched agents are identified by their script, not hidden behind the interpreter.
 - **Roadmap**: Grok Build (headless JSON + ACP), OpenCode server API, ACP as the universal layer.
 
@@ -68,6 +68,23 @@ What fleet reads per agent. `ACP` = [Agent Client Protocol](https://agentclientp
 | OpenCode | ✓ | — | roadmap | — |
 | Codex | ✓ | — | — | — |
 | Other CLIs (aider, …) | ✓ | — | — | — |
+
+### Claude Code hooks
+
+Optional, but they turn the needs-you guess into an exact signal. Add to `~/.claude/settings.json` (needs `jq`):
+
+```json
+{
+  "hooks": {
+    "Notification": [{"hooks": [{"type": "command",
+      "command": "mkdir -p ~/.fleet && jq -c '{session_id, event: \"Notification\", ts: now}' >> ~/.fleet/events.jsonl"}]}],
+    "Stop": [{"hooks": [{"type": "command",
+      "command": "mkdir -p ~/.fleet && jq -c '{session_id, event: \"Stop\", ts: now}' >> ~/.fleet/events.jsonl"}]}]
+  }
+}
+```
+
+`Notification` fires when Claude needs your input; `Stop` when a turn ends. fleet reads `~/.fleet/events.jsonl` (override with `--hook-log`). Without hooks it falls back to heuristics.
 
 ## Notifications
 

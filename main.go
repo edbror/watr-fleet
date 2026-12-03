@@ -65,8 +65,9 @@ func main() {
 	}
 }
 
-// applyConfig registers custom agents and pricing overrides.
+// applyConfig registers custom agents, pricing overrides and tmux tuning.
 func applyConfig(cfg config.Config) {
+	adapter.StableAfter = time.Duration(cfg.Tmux.StableAfterSeconds * float64(time.Second))
 	for name, agent := range cfg.Agents {
 		fleet.RegisterAgent(name, agent.Hex, agent.Aliases...)
 	}

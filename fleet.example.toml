@@ -23,3 +23,8 @@ threshold_seconds = 30
 # ntfy_topic = "your-secret-topic"
 # Any shell command, e.g. a sound on macOS:
 # command = "afplay /System/Library/Sounds/Ping.aiff"
+
+# Seconds a tmux pane must stay unchanged before "working" degrades to idle.
+# Raise it on slow machines or for agents that pause long while streaming.
+[tmux]
+stable_after_seconds = 3
