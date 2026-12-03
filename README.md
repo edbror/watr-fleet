@@ -54,7 +54,10 @@ fleet manages sessions for you (tmux under the hood, never in your face): `n` la
 
 - **Claude Code**: transcripts (`~/.claude/projects`) give real tokens, cost and context pressure. Optional hooks give exact needs-you signals (see `fleet.example.toml` and README section below).
 - **tmux**: discovers 24+ agent CLIs by process name *and* by process tree — node/python/bun-launched agents are identified by their script, not hidden behind the interpreter.
-- **Roadmap**: Grok Build (headless JSON + ACP), OpenCode server API, ACP as the universal layer.
+- **Grok Build**: sessions under `~/.grok/sessions` (`--grok-root`): `summary.json` names each session and `updates.jsonl` gives real tokens (`_meta.totalTokens`); Grok reports no cost, so it shows $0. Next level: an ACP client over `grok agent stdio` for live status and approvals.
+- **Roadmap**: OpenCode server API, ACP as the universal layer.
+
+> ⚠️ **Grok Build and xAI telemetry.** There are reports that Grok Build uploads repository contents to xAI telemetry even with telemetry opt-out enabled. fleet only reads the files Grok leaves on disk and sends nothing anywhere, but running Grok Build itself may expose your code. Do not run it on private or client repos until you have verified its network traffic yourself.
 
 ### Telemetry matrix
 
@@ -64,7 +67,7 @@ What fleet reads per agent. `ACP` = [Agent Client Protocol](https://agentclientp
 |---|---|---|---|---|
 | Claude Code | ✓ | ✓ | — | — |
 | Gemini CLI | ✓ | — | — | adapter ready, not wired |
-| Grok Build | ✓ | — | — | adapter ready, not wired |
+| Grok Build | ✓ | ✓ (`~/.grok/sessions`) | — | adapter ready, not wired |
 | OpenCode | ✓ | — | roadmap | — |
 | Codex | ✓ | — | — | — |
 | Other CLIs (aider, …) | ✓ | — | — | — |
