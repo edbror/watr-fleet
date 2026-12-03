@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/edbror/watr-fleet/internal/fleet"
@@ -80,6 +81,38 @@ func applyTheme(t Theme) {
 		Foreground(lipgloss.Color(colBright))
 }
 
+// paintKey is one (color, attributes, text) cell as drawn on screen.
+type paintKey struct {
+	fg   string
+	bold bool
+	text string
+}
+
+var (
+	paintMu    sync.Mutex
+	paintCache = map[paintKey]string{}
+)
+
+// paint renders text in a foreground color, memoized: the animated
+// gradients redraw the same glyph/color pairs every frame, and building a
+// lipgloss style per rune per frame was most of the idle CPU.
+// ponytail: the cache is wiped whole when it grows past 8192 entries; an
+// LRU would keep hot cells across the wipe if that ever shows in a profile.
+func paint(fg string, bold bool, text string) string {
+	k := paintKey{fg, bold, text}
+	paintMu.Lock()
+	defer paintMu.Unlock()
+	if out, ok := paintCache[k]; ok {
+		return out
+	}
+	if len(paintCache) >= 8192 {
+		paintCache = map[paintKey]string{}
+	}
+	out := lipgloss.NewStyle().Foreground(lipgloss.Color(fg)).Bold(bold).Render(text)
+	paintCache[k] = out
+	return out
+}
+
 func statusStyle(s fleet.Status) lipgloss.Style {
 	switch s {
 	case fleet.StatusWorking:
@@ -147,10 +180,7 @@ func gradientPhase(text, fromHex, toHex string, phase float64) string {
 	for i, r := range runes {
 		t := float64(i)/float64(maxInt(len(runes)-1, 1)) + phase
 		t -= float64(int(t)) // wrap into 0..1
-		b.WriteString(lipgloss.NewStyle().
-			Foreground(lipgloss.Color(lerpHex(fromHex, toHex, fold(t)))).
-			Bold(true).
-			Render(string(r)))
+		b.WriteString(paint(lerpHex(fromHex, toHex, fold(t)), true, string(r)))
 	}
 	return b.String()
 }
@@ -175,7 +205,7 @@ func wave(width, frame int) string {
 		g := glyphs[(i+frame/3)%len(glyphs)]
 		t := fold(floatMod(float64(i)/28.0+float64(frame)/45.0, 1))
 		color := darken(lerpHex(colDeep, colViolet, t), 0.45)
-		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(string(g)))
+		b.WriteString(paint(color, false, string(g)))
 	}
 	return b.String()
 }
@@ -204,7 +234,7 @@ func sparkline(samples []int, width int) string {
 		}
 		level := int(float64(s) / float64(peak) * float64(len(bars)-1))
 		color := darken(colCyan, 0.4)
-		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(string(bars[level])))
+		b.WriteString(paint(color, false, string(bars[level])))
 	}
 	return b.String()
 }
@@ -237,7 +267,7 @@ func contextBar(pct float64, width int) string {
 		if i < filled {
 			t := float64(i) / float64(maxInt(width-1, 1))
 			color := lerpHex(colDeep, colViolet, t)
-			b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render("▰"))
+			b.WriteString(paint(color, false, "▰"))
 		} else {
 			b.WriteString(styleFaint.Render("▱"))
 		}

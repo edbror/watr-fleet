@@ -134,8 +134,7 @@ func (m Model) viewFlowChart(l layout) string {
 			default:
 				glyph = " "
 			}
-			rows[row].WriteString(lipgloss.NewStyle().
-				Foreground(lipgloss.Color(color)).Render(glyph))
+			rows[row].WriteString(paint(color, false, glyph))
 		}
 	}
 	var b strings.Builder
