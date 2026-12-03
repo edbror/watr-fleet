@@ -437,7 +437,7 @@ func (m Model) answerSelected(approve bool) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	s := m.sessions[m.cursor]
-	if s.Status != fleet.StatusNeedsYou || s.Target == "" {
+	if s.Status != fleet.StatusNeedsYou || s.Target == "" || s.Terminal != "" {
 		m.flash = "nothing to answer here"
 		m.flashFrames = 20
 		return m, nil
@@ -455,7 +455,7 @@ func (m Model) killSelected() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	s := m.sessions[m.cursor]
-	if s.Target == "" {
+	if s.Target == "" || s.Terminal != "" { // kill only knows fleet-managed tmux sessions
 		m.flash = "nothing to kill here"
 		m.flashFrames = 20
 		return m, nil
@@ -476,16 +476,24 @@ func (m Model) killSelected() (tea.Model, tea.Cmd) {
 	return m, m.snapshotCmd()
 }
 
-// jumpToSelected brings the user to the session: inside tmux it switches
+// jumpToSelected brings the user to the session. Native-terminal sessions
+// use their terminal's Jumper; tmux ones: inside tmux it switches
 // clients; outside, it attaches — and returns to fleet on detach, so
 // tmux never has to be driven by hand.
 func (m Model) jumpToSelected() tea.Cmd {
 	if m.cursor >= len(m.sessions) {
 		return nil
 	}
-	target := m.sessions[m.cursor].Target
+	s := m.sessions[m.cursor]
+	target := s.Target
 	if target == "" {
 		return nil
+	}
+	if j := adapter.JumperFor(s.Terminal); j != nil {
+		return func() tea.Msg {
+			_ = j.Jump(target)
+			return nil
+		}
 	}
 	if os.Getenv("TMUX") != "" {
 		return func() tea.Msg {

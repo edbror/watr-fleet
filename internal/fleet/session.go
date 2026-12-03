@@ -50,7 +50,8 @@ type Session struct {
 	ContextPct    float64 // context-window pressure, 0..1; negative means unknown
 	NeedsYouSince time.Time
 	LastActive    time.Time // when the session's output last changed; zero means unknown
-	Target        string    // tmux target ("session:window.pane") for jumping
+	Target        string    // jump target: tmux "session:window.pane", or the terminal's own id
+	Terminal      string    // origin of Target: "" for tmux, else iterm2/kitty/wezterm
 	Dir           string    // working directory; correlation key across sources
 }
 
