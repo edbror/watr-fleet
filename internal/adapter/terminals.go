@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -52,12 +53,24 @@ type terminalSource struct {
 	list   []string
 	parse  func([]byte) ([]pane, error)
 	jumper Jumper
+	// running gates each poll: an installed terminal that isn't open (or,
+	// for kitty, open but not ours to control) has nothing to list.
+	running func() bool
+}
+
+// processRunning asks pgrep for an exact process name; exit 1 means none.
+func processRunning(name string) bool {
+	_, err := runCmd("pgrep", "-x", name)
+	return err == nil
 }
 
 var terminals = map[string]*terminalSource{
 	TerminalKitty: {
 		name: TerminalKitty, bin: "kitty",
 		list: []string{"@", "ls"}, parse: parseKitty,
+		running: func() bool {
+			return os.Getenv("KITTY_WINDOW_ID") != "" || os.Getenv("KITTY_LISTEN_ON") != "" || processRunning("kitty")
+		},
 		jumper: jumpFunc(func(id string) error {
 			_, err := runCmd("kitty", "@", "focus-window", "--match", "id:"+id)
 			return err
@@ -66,6 +79,7 @@ var terminals = map[string]*terminalSource{
 	TerminalWezTerm: {
 		name: TerminalWezTerm, bin: "wezterm",
 		list: []string{"cli", "list", "--format", "json"}, parse: parseWezTerm,
+		running: func() bool { return true }, // the CLI itself fails fast when no mux is up
 		jumper: jumpFunc(func(id string) error {
 			_, err := runCmd("wezterm", "cli", "activate-pane", "--pane-id", id)
 			return err
@@ -74,6 +88,9 @@ var terminals = map[string]*terminalSource{
 	TerminalITerm2: {
 		name: TerminalITerm2, bin: "osascript",
 		list: []string{"-e", itermListScript}, parse: parseITerm2,
+		// osascript exists on every Mac; only list when iTerm2 is open,
+		// or the script would launch it.
+		running: func() bool { return processRunning("iTerm2") },
 		jumper: jumpFunc(func(id string) error {
 			_, err := runCmd("osascript", "-e", fmt.Sprintf(itermJumpScript, strconv.Quote(id)))
 			return err
@@ -91,7 +108,8 @@ func JumperFor(terminal string) Jumper {
 }
 
 // NativeTerminalSources returns a Source for every terminal whose CLI is
-// installed. iTerm2 only exists on macOS.
+// installed. iTerm2 only exists on macOS. Whether each one is actually
+// open is checked on every poll, so a terminal started later shows up.
 func NativeTerminalSources() []Source {
 	var out []Source
 	for _, name := range []string{TerminalITerm2, TerminalKitty, TerminalWezTerm} {
@@ -108,14 +126,23 @@ func NativeTerminalSources() []Source {
 
 func (t *terminalSource) Name() string { return t.name }
 
+// Snapshot never errors: a terminal that is closed, has remote control
+// off, or answers garbage is a steady state, not a fault, and an error
+// with no other rows would pin a banner over what is just an empty fleet.
+//
+// ponytail: the failure is silent; surface it in a debug view if someone
+// can't tell why their kitty tabs don't show up.
 func (t *terminalSource) Snapshot() ([]fleet.Session, error) {
+	if !t.running() {
+		return nil, nil
+	}
 	out, err := runCmd(t.bin, t.list...)
 	if err != nil {
-		return nil, fmt.Errorf("listing %s sessions: %w", t.name, err)
+		return nil, nil
 	}
 	panes, err := t.parse(out)
 	if err != nil {
-		return nil, fmt.Errorf("parsing %s sessions: %w", t.name, err)
+		return nil, nil
 	}
 	var sessions []fleet.Session
 	for _, p := range panes {

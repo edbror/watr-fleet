@@ -1,6 +1,7 @@
 package adapter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -99,5 +100,33 @@ func TestJumperPorOrigen(t *testing.T) {
 	ses, _ = NewMultiSource(transcript, native).Snapshot()
 	if len(ses) != 1 || ses[0].Terminal != TerminalKitty || ses[0].Target != "7" {
 		t.Errorf("el origen se perdió al heredar el salto: %+v", ses)
+	}
+}
+
+// Una terminal cerrada no se lista (osascript abriría iTerm2), y una que
+// falla sin filas deja la flota vacía, no un error que se vuelva banner.
+func TestTerminalNativaCerradaOFallandoEsFlotaVacia(t *testing.T) {
+	t.Setenv("KITTY_WINDOW_ID", "")
+	t.Setenv("KITTY_LISTEN_ON", "")
+	var calls []string
+	prev := runCmd
+	runCmd = func(name string, args ...string) ([]byte, error) {
+		calls = append(calls, name)
+		return nil, errors.New("exit status 1")
+	}
+	t.Cleanup(func() { runCmd = prev })
+
+	for _, term := range []string{TerminalITerm2, TerminalKitty} {
+		calls = nil
+		if ses, err := terminals[term].Snapshot(); err != nil || len(ses) != 0 {
+			t.Errorf("%s cerrada: %v %v", term, ses, err)
+		}
+		if len(calls) != 1 || calls[0] != "pgrep" {
+			t.Errorf("%s cerrada no debe listarse: %v", term, calls)
+		}
+	}
+	ses, err := NewMultiSource(terminals[TerminalWezTerm]).Snapshot()
+	if err != nil || len(ses) != 0 {
+		t.Errorf("wezterm fallando = %v, %v; se esperaba flota vacía", ses, err)
 	}
 }
