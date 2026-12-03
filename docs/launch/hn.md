@@ -5,7 +5,7 @@
 **Destination:** `github.com/edbror/watr-fleet`
 **The asset:** a short loop of `fleet --demo` running — the attention queue reordering, the dashboard (`d`) with token flow and context pressure. That GIF is what makes people run one command.
 
-> Honesty line, lead with it everywhere: **v0.10.6, pre-release.** Deep telemetry (real tokens/cost/context pressure) is richest for Claude Code today via its on-disk transcripts; the other 24+ CLIs are detected via tmux (presence + activity) with richer per-agent telemetry on the roadmap. Say that plainly — this crowd rewards it and punishes the opposite.
+> Honesty line, lead with it everywhere: **v0.10.9, pre-release.** Deep telemetry (real tokens/cost/context pressure) is richest for Claude Code today via its on-disk transcripts; the other 24+ CLIs are detected via tmux (presence + activity) with richer per-agent telemetry on the roadmap. Say that plainly — this crowd rewards it and punishes the opposite.
 
 ---
 
@@ -14,14 +14,14 @@
 This is the fire order. Nothing below goes out until these are true.
 
 - [x] **Repo público: `github.com/edbror/watr-fleet`.** Verificado vía API: `private: false`. README renderiza en la portada.
-- [x] **Homebrew tap: `edbror/homebrew-tap`.** La fórmula existe (`watr-fleet.rb`, `version "0.10.4"`) con binarios para darwin/linux × amd64/arm64. **Ojo: el comando es `brew install edbror/tap/watr-fleet`, no `.../fleet`** — la fórmula se llama por su archivo. Falta confirmarlo en una máquina limpia.
+- [x] **Homebrew tap: `edbror/homebrew-tap`.** La fórmula existe (`watr-fleet.rb`, `version "0.10.9"`) con binarios para darwin/linux × amd64/arm64. **Ojo: el comando es `brew install edbror/tap/watr-fleet`, no `.../fleet`** — la fórmula se llama por su archivo. Falta confirmarlo en una máquina limpia.
 - [x] **GIF grabado.** `docs/tour.gif` y `docs/opensea.gif` commiteados.
 - [x] **LICENSE + go.mod.** MIT en el repo; module path `github.com/edbror/watr-fleet`.
-- [x] **CI verde.** El workflow de release pasó en v0.10.4 (2026-08-15, 1m11s).
+- [x] **CI verde.** El workflow de release pasó en v0.10.9 (2026-11-27, 1m19s).
 - [ ] **Cuenta de Reddit con historial.** Tuyo — una cuenta nueva soltando un link de GitHub se auto-remueve en la mayoría de los subs.
 - [ ] **Estar al teclado 2 h después de cada post.** La primera hora de comentarios decide todo.
 
-> Estado real a hoy: **v0.10.6 publicada desde el 4-sep**, repo público, tap funcionando, GIFs listos, CI verde. Lo único que falta del pre-flight es tuyo (cuenta de Reddit y disponibilidad). El post nunca se disparó.
+> Estado real a hoy: **v0.10.9 publicada desde el 27-nov; aguantó 48 h estable en la M2 (gate WE-547 cumplido el 2-dic)**, repo público, tap funcionando, GIFs listos, CI verde. Lo único que falta del pre-flight es tuyo (cuenta de Reddit y disponibilidad). El post nunca se disparó.
 
 ---
 
@@ -62,7 +62,7 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 > Try it with nothing running:
 > `go install github.com/edbror/watr-fleet@latest` (or `brew install edbror/tap/watr-fleet`), then `fleet --demo`. Plain `fleet` discovers your real tmux + Claude Code sessions.
 >
-> It's v0.10.6, pre-release — the detection heuristics are young, and every agent signals "blocked" differently. If you run one Fleet reads wrong, an issue with your agent's actual prompt patterns is the most useful thing you can send. Happy to answer anything about the tmux process-tree walk, the transcript parsing, or the cost model.
+> It's v0.10.9, pre-release — the detection heuristics are young, and every agent signals "blocked" differently. If you run one Fleet reads wrong, an issue with your agent's actual prompt patterns is the most useful thing you can send. Happy to answer anything about the tmux process-tree walk, the transcript parsing, or the cost model.
 
 ---
 
@@ -78,7 +78,7 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 >
 > **github.com/edbror/watr-fleet**
 >
-> v0.10.6, pre-release — detection heuristics are young, issues with your agent's prompt patterns are gold. GIF is the demo mode; keys are j/k, enter, y/n, d, s, q.
+> v0.10.9, pre-release — detection heuristics are young, issues with your agent's prompt patterns are gold. GIF is the demo mode; keys are j/k, enter, y/n, d, s, q.
 
 ---
 
@@ -96,7 +96,7 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 >
 > `go install github.com/edbror/watr-fleet@latest`, then `fleet --demo` for a simulated fleet (deterministic seed, so it's demoable anywhere). Code: **github.com/edbror/watr-fleet**
 >
-> It's v0.10.6 and the detection heuristics are the weakest part — genuinely looking for critique of the process-tree approach and the transcript parsing, and PRs/issues for agents I've mapped wrong. What would you do differently for the "is this session blocked?" signal across heterogeneous CLIs?
+> It's v0.10.9 and the detection heuristics are the weakest part — genuinely looking for critique of the process-tree approach and the transcript parsing, and PRs/issues for agents I've mapped wrong. What would you do differently for the "is this session blocked?" signal across heterogeneous CLIs?
 
 ---
 
@@ -129,4 +129,4 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 
 ---
 
-*Pre-flight técnico: hecho (repo público, tap v0.10.4, GIFs, CI verde). Falta solo: verificar `brew install edbror/tap/watr-fleet` en una máquina limpia, elegir la mañana entre semana, y estar al teclado. Luego postear.*
+*Pre-flight técnico: hecho (repo público, tap v0.10.9, GIFs, CI verde). Falta solo: verificar `brew install edbror/tap/watr-fleet` en una máquina limpia, elegir la mañana entre semana, y estar al teclado. Luego postear.*
