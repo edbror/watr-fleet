@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"bytes"
+	"io"
 	"log"
 	"maps"
 	"net/http"
@@ -10,6 +11,13 @@ import (
 	"strings"
 	"testing"
 )
+
+// TestMain keeps the whole adapter suite off the developer's home: no
+// fleet.log writes (pricingTable is already embedded-only at init).
+func TestMain(m *testing.M) {
+	logOnce.Do(func() { logger = log.New(io.Discard, "", 0) })
+	os.Exit(m.Run())
+}
 
 // withPricingTable swaps in the embedded-only table, so a developer's
 // ~/.config/fleet/pricing.json can't skew results, and restores it after.

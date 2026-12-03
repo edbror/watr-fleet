@@ -32,8 +32,14 @@ const embeddedPricing = `{
   "haiku":  {"input": 1,  "output": 5,  "cache_read": 0.10, "cache_write": 1.25}
 }`
 
-// pricingTable loads at package init, before main applies fleet.toml.
-var pricingTable = loadPricing(fleetDir("pricing.json"))
+// pricingTable starts as the embedded prices; main calls LoadLocalPricing
+// before applying fleet.toml. Package init never touches the home dir.
+var pricingTable = loadPricing("")
+
+// LoadLocalPricing overlays ~/.config/fleet/pricing.json, if present.
+func LoadLocalPricing() {
+	pricingTable = loadPricing(fleetDir("pricing.json"))
+}
 
 func loadPricing(localPath string) map[string]modelPricing {
 	t, err := parsePricing([]byte(embeddedPricing))
