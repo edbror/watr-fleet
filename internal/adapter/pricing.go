@@ -32,13 +32,16 @@ const embeddedPricing = `{
   "haiku":  {"input": 1,  "output": 5,  "cache_read": 0.10, "cache_write": 1.25}
 }`
 
-// pricingTable starts as the embedded prices; main calls LoadLocalPricing
-// before applying fleet.toml. Package init never touches the home dir.
-var pricingTable = loadPricing("")
+// pricingTable starts as the embedded prices. Package init never touches
+// the home dir: ~/.config/fleet/pricing.json is overlaid on first use
+// (OverridePricing or pricingFor), so fleet.toml overrides still win.
+var (
+	pricingTable = loadPricing("")
+	localOnce    sync.Once
+)
 
-// LoadLocalPricing overlays ~/.config/fleet/pricing.json, if present.
-func LoadLocalPricing() {
-	pricingTable = loadPricing(fleetDir("pricing.json"))
+func loadLocalPricing() {
+	localOnce.Do(func() { pricingTable = loadPricing(fleetDir("pricing.json")) })
 }
 
 func loadPricing(localPath string) map[string]modelPricing {
@@ -117,6 +120,7 @@ func pricingLog() *log.Logger {
 
 // OverridePricing replaces one model family's (or model's) rates (fleet.toml).
 func OverridePricing(family string, input, output, cacheRead, cacheWrite float64) {
+	loadLocalPricing()
 	pricingTable[strings.ToLower(family)] = modelPricing{
 		Input: input, Output: output, CacheRead: cacheRead, CacheWrite: cacheWrite,
 	}
@@ -128,6 +132,7 @@ var warnedModels sync.Map
 // ("claude-opus-4-5") beats its family ("opus"). Unknown models bill as
 // sonnet and are logged once.
 func pricingFor(model string) modelPricing {
+	loadLocalPricing()
 	lower := strings.ToLower(model)
 	best, found := "", false
 	for key := range pricingTable {

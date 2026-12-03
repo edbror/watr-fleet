@@ -67,7 +67,6 @@ func main() {
 
 // applyConfig registers custom agents and pricing overrides.
 func applyConfig(cfg config.Config) {
-	adapter.LoadLocalPricing()
 	for name, agent := range cfg.Agents {
 		fleet.RegisterAgent(name, agent.Hex, agent.Aliases...)
 	}

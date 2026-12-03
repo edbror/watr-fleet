@@ -12,9 +12,10 @@ import (
 	"testing"
 )
 
-// TestMain keeps the whole adapter suite off the developer's home: no
-// fleet.log writes (pricingTable is already embedded-only at init).
+// TestMain keeps the whole adapter suite off the developer's home: the
+// embedded table is forced and fleet.log is never written.
 func TestMain(m *testing.M) {
+	localOnce.Do(func() {})
 	logOnce.Do(func() { logger = log.New(io.Discard, "", 0) })
 	os.Exit(m.Run())
 }
