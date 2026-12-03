@@ -14,6 +14,7 @@ type Config struct {
 	Agents  map[string]AgentConfig `toml:"agents"`
 	Pricing map[string]PriceConfig `toml:"pricing"`
 	Notify  NotifyConfig           `toml:"notify"`
+	Tmux    TmuxConfig             `toml:"tmux"`
 	Theme   string                 `toml:"theme"` // deep, synthwave, matrix, paper
 }
 
@@ -53,6 +54,14 @@ type NotifyConfig struct {
 	Command          string `toml:"command"`
 }
 
+// TmuxConfig tunes status inference from pane content.
+//
+//	[tmux]
+//	stable_after_seconds = 3
+type TmuxConfig struct {
+	StableAfterSeconds float64 `toml:"stable_after_seconds"`
+}
+
 // DefaultPath resolves ~/.config/fleet/fleet.toml.
 func DefaultPath() string {
 	home, err := os.UserHomeDir()
@@ -66,6 +75,7 @@ func DefaultPath() string {
 func Load(path string) (Config, error) {
 	cfg := Config{
 		Notify: NotifyConfig{ThresholdSeconds: 30},
+		Tmux:   TmuxConfig{StableAfterSeconds: 3},
 	}
 	if path == "" {
 		return cfg, nil
@@ -75,6 +85,9 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.Notify.ThresholdSeconds <= 0 {
 		cfg.Notify.ThresholdSeconds = 30
+	}
+	if cfg.Tmux.StableAfterSeconds <= 0 {
+		cfg.Tmux.StableAfterSeconds = 3
 	}
 	return cfg, nil
 }

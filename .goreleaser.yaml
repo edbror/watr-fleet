@@ -13,8 +13,9 @@ archives:
   - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
-brews:
+homebrew_casks:
   - name: watr-fleet
+    binaries: [fleet] # default would be the cask name, watr-fleet
     repository:
       owner: edbror
       name: homebrew-tap
@@ -22,8 +23,16 @@ brews:
     homepage: https://github.com/edbror/watr-fleet
     description: "A beautiful terminal dashboard for your fleet of AI coding agents"
     dependencies:
-      - name: tmux
+      - formula: tmux
     license: MIT
+    # fleet is not signed or notarized: without this Gatekeeper blocks the
+    # cask-installed binary.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fleet"]
+          end
 
 checksum:
   name_template: checksums.txt

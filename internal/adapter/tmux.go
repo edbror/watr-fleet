@@ -30,9 +30,10 @@ type paneActivity struct {
 	seen       bool
 }
 
-// stableAfter is how long pane content must stay identical before a
-// marker-based "working" verdict is downgraded to idle.
-const stableAfter = 3 * time.Second
+// StableAfter is how long pane content must stay identical before a
+// marker-based "working" verdict is downgraded to idle. Set once at startup
+// from fleet.toml ([tmux] stable_after_seconds), before any Snapshot.
+var StableAfter = 3 * time.Second
 
 // NewTmuxSource returns a Source backed by the local tmux server.
 func NewTmuxSource() (Source, error) {
@@ -197,7 +198,7 @@ func (t *tmuxSource) trackContent(target, tail string) (time.Duration, bool) {
 func reconcileWithActivity(status fleet.Status, stableFor time.Duration, baseline bool) fleet.Status {
 	switch status {
 	case fleet.StatusWorking:
-		if baseline && stableFor > stableAfter {
+		if baseline && stableFor > StableAfter {
 			return fleet.StatusIdle
 		}
 	case fleet.StatusIdle, fleet.StatusError:
