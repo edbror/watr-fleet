@@ -102,7 +102,7 @@ func (m Model) paintWaves(c [][]mcell) {
 		return
 	}
 	layers := clampInt(h/8, 3, 6)
-	energy := 1.0 + math.Min(float64(m.burnPerMinute())/1_500_000.0, 1.0)*0.6
+	energy := 1.0 + math.Max(m.sea.pos, 0)*0.6 // sea springs toward the burn rate
 	glyphs := []rune{'≈', '~'}
 	for k := 0; k < layers; k++ { // horizon first, near water paints over
 		z := 1.0

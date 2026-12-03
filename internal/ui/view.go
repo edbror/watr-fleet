@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -177,7 +178,7 @@ func (m Model) viewFleetBadges(l layout) string {
 	var b strings.Builder
 	b.WriteString(" ")
 	for _, a := range order {
-		b.WriteString(agentPill(a) + styleFaint.Render(fmt.Sprintf("×%d ", counts[a])))
+		b.WriteString(m.pill(a) + styleFaint.Render(fmt.Sprintf("×%d ", counts[a])))
 	}
 	return b.String()
 }
@@ -191,18 +192,40 @@ func chip(text, bg, fg string) string {
 		Render(text)
 }
 
-// agentPill is the agent badge: abyss text on the agent's color.
+// agentPill is the agent badge: dark text on the agent's color.
 func agentPill(a fleet.Agent) string {
+	return pillStyle(a).Render(" " + padRight(trimName(a), 8) + " ")
+}
+
+// pillInk is fixed, not themed: an agent's pill looks the same in every
+// theme, so the identity colors of the registry stay intact.
+const pillInk = "#0B1120"
+
+func pillStyle(a fleet.Agent) lipgloss.Style {
+	return lipgloss.NewStyle().
+		Background(lipgloss.Color(lerpHex(fleet.HexFor(a), pillInk, 0.15))).
+		Foreground(lipgloss.Color(pillInk)).
+		Bold(true)
+}
+
+func trimName(a fleet.Agent) string {
 	name := string(a)
 	if len(name) > 8 {
 		name = name[:8]
 	}
-	bg := fleet.HexFor(a)
-	return lipgloss.NewStyle().
-		Background(lipgloss.Color(darken(bg, 0.15))).
-		Foreground(lipgloss.Color(colAbyss)).
-		Bold(true).
-		Render(" " + padRight(name, 8) + " ")
+	return name
+}
+
+// pill is agentPill revealed by its entrance spring: it grows in from the
+// left, keeping its full width so the line never jumps.
+func (m Model) pill(a fleet.Agent) string {
+	p, ok := m.pills[a]
+	if !ok || p.pos >= 1 {
+		return agentPill(a)
+	}
+	runes := []rune(" " + padRight(trimName(a), 8) + " ")
+	n := int(math.Max(p.pos, 0) * float64(len(runes)))
+	return pillStyle(a).Render(string(runes[:n])) + strings.Repeat(" ", len(runes)-n)
 }
 
 // viewAttentionQueue is the interrupt manager rendered as a glowing amber
@@ -286,7 +309,7 @@ func (m Model) viewRow(i int, s fleet.Session, l layout) string {
 	selected := i == m.cursor
 	bg := backgroundIf(selected)
 	cursor := " "
-	if selected {
+	if i == int(math.Round(m.cursorY.pos)) { // the glyph glides; the field snaps
 		cursor = "▍"
 	}
 	lead := []cell{
@@ -306,7 +329,7 @@ func (m Model) viewRow(i int, s fleet.Session, l layout) string {
 	}
 	// The pill, context bar, and sparkline carry their own colors and stay
 	// unhighlighted; selection reads from the surrounding field.
-	row := renderCells(lead, bg) + agentPill(s.Agent) + renderCells(mid, bg)
+	row := renderCells(lead, bg) + m.pill(s.Agent) + renderCells(mid, bg)
 	if l.showCtx {
 		row += contextBar(s.ContextPct, colBar) + "  "
 	}

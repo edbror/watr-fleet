@@ -57,7 +57,7 @@ func main() {
 		NtfyTopic: cfg.Notify.NtfyTopic,
 		Command:   cfg.Notify.Command,
 	}
-	model := ui.NewModel(source, *refresh).WithNotifier(notifier)
+	model := ui.NewModel(source, *refresh).WithNotifier(notifier).WithTheme(cfg.Theme)
 	program := tea.NewProgram(model, tea.WithAltScreen())
 	if _, err := program.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "fleet:", err)

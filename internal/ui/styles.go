@@ -9,39 +9,77 @@ import (
 	"github.com/edbror/watr-fleet/internal/fleet"
 )
 
-// Palette: deep ocean → cyan → violet. Water identity, aurora accents.
-const (
-	colDeep    = "#0EA5E9"
-	colCyan    = "#22D3EE"
-	colViolet  = "#A78BFA"
-	colAmber   = "#FBBF24"
-	colAmberHi = "#FDE68A"
-	colRed     = "#F87171"
-	colSlate   = "#64748B"
-	colInk     = "#94A3B8"
-	colBright  = "#E2E8F0"
-	colClay    = "#D97757"
-	colGreen   = "#4ADE80"
-	colSurface = "#1E293B"
-	colAbyss   = "#0B1120"
+// Theme is the UI palette: background, accents and states. Agent identity
+// colors are not here — they come from the fleet registry and never change
+// with the theme.
+type Theme struct {
+	Name                       string
+	Deep, Cyan, Violet         string // accents: the water gradient and highlights
+	Amber, AmberHi, Red, Green string // states: needs-you, its pulse, error, ok
+	Slate, Ink, Bright         string // text: faint, body, strong
+	Surface, Abyss             string // background: raised field, base
+}
+
+// themes are the factory palettes; the first is the default.
+var themes = []Theme{
+	// deep ocean → cyan → violet. Water identity, aurora accents.
+	{"deep", "#0EA5E9", "#22D3EE", "#A78BFA", "#FBBF24", "#FDE68A", "#F87171", "#4ADE80",
+		"#64748B", "#94A3B8", "#E2E8F0", "#1E293B", "#0B1120"},
+	{"synthwave", "#FF2A6D", "#05D9E8", "#B967FF", "#FFD319", "#FFF5A5", "#FF3864", "#01FFC3",
+		"#7A6A9E", "#C3B1E1", "#F5E9FF", "#2B1748", "#120424"},
+	{"matrix", "#008F11", "#00FF41", "#7CFC00", "#E6FF3A", "#F4FFB0", "#FF4136", "#00FF41",
+		"#3B6B45", "#7FBF8A", "#D7FFD9", "#0F2A16", "#020A04"},
+	// paper is light: Abyss is the page, so darken() fades toward white.
+	{"paper", "#2563EB", "#0E7490", "#7C3AED", "#B45309", "#F59E0B", "#DC2626", "#15803D",
+		"#94A3B8", "#475569", "#0F172A", "#E2E8F0", "#F8FAFC"},
+}
+
+// themeIndex finds a theme by name; unknown names fall back to deep.
+func themeIndex(name string) int {
+	for i, t := range themes {
+		if t.Name == name {
+			return i
+		}
+	}
+	return 0
+}
+
+// The active palette. Bubble Tea runs Update and View on one goroutine,
+// so swapping these package vars in place is safe.
+var (
+	colDeep, colCyan, colViolet            string
+	colAmber, colAmberHi, colRed, colGreen string
+	colSlate, colInk, colBright            string
+	colSurface, colAbyss                   string
+
+	styleFaint, styleInk, styleBright, styleAmber, styleCyan lipgloss.Style
+	stylePanel, styleSelected                                lipgloss.Style
 )
 
-var (
-	styleFaint  = lipgloss.NewStyle().Foreground(lipgloss.Color(colSlate))
-	styleInk    = lipgloss.NewStyle().Foreground(lipgloss.Color(colInk))
+func init() { applyTheme(themes[0]) }
+
+// applyTheme swaps the palette and rebuilds the styles derived from it.
+func applyTheme(t Theme) {
+	colDeep, colCyan, colViolet = t.Deep, t.Cyan, t.Violet
+	colAmber, colAmberHi, colRed, colGreen = t.Amber, t.AmberHi, t.Red, t.Green
+	colSlate, colInk, colBright = t.Slate, t.Ink, t.Bright
+	colSurface, colAbyss = t.Surface, t.Abyss
+
+	styleFaint = lipgloss.NewStyle().Foreground(lipgloss.Color(colSlate))
+	styleInk = lipgloss.NewStyle().Foreground(lipgloss.Color(colInk))
 	styleBright = lipgloss.NewStyle().Foreground(lipgloss.Color(colBright))
-	styleAmber  = lipgloss.NewStyle().Foreground(lipgloss.Color(colAmber)).Bold(true)
-	styleCyan   = lipgloss.NewStyle().Foreground(lipgloss.Color(colCyan))
+	styleAmber = lipgloss.NewStyle().Foreground(lipgloss.Color(colAmber)).Bold(true)
+	styleCyan = lipgloss.NewStyle().Foreground(lipgloss.Color(colCyan))
 
 	stylePanel = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color(colSurface)).
-			Padding(0, 1)
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color(colSurface)).
+		Padding(0, 1)
 
 	styleSelected = lipgloss.NewStyle().
-			Background(lipgloss.Color(colSurface)).
-			Foreground(lipgloss.Color(colBright))
-)
+		Background(lipgloss.Color(colSurface)).
+		Foreground(lipgloss.Color(colBright))
+}
 
 // paintKey is one (color, attributes, text) cell as drawn on screen.
 type paintKey struct {

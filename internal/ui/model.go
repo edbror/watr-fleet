@@ -3,6 +3,7 @@ package ui
 
 import (
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"sort"
@@ -68,6 +69,78 @@ type Model struct {
 	confirmKill string    // target awaiting a second 'x' press
 	monitor     bool      // 'm' toggles the ambient sci-fi monitor view
 	loading     bool      // a snapshot is in flight; don't start another
+
+	theme   int                     // index into themes; 't' cycles
+	cursorY spring                  // drawn cursor row, landing on cursor
+	sea     spring                  // OPEN SEA swell energy, chasing burn rate
+	pills   map[fleet.Agent]*spring // agent pill reveal 0→1 as it enters
+}
+
+// motion is one spring for every transition, stepped once per anim tick.
+// Under-damped on purpose: things overshoot a touch and settle — inertia.
+var motion = newMotion(animInterval.Seconds(), 7.0, 0.45)
+
+// motionCoef is the closed-form damped spring from charmbracelet/harmonica
+// (Ryan Juckett's algorithm), under-damped branch only.
+// ponytail: inlined because go.mod is a blocked path; only ζ<1 is supported —
+// swap to harmonica.NewSpring if another damping is ever needed.
+type motionCoef struct{ pp, pv, vp, vv float64 }
+
+func newMotion(dt, omega, zeta float64) motionCoef {
+	oz := omega * zeta
+	alpha := omega * math.Sqrt(1-zeta*zeta)
+	e := math.Exp(-oz * dt)
+	sin, cos := math.Sin(alpha*dt), math.Cos(alpha*dt)
+	ozSinA := e * oz * sin / alpha
+	return motionCoef{
+		pp: e*cos + ozSinA,
+		pv: e * sin / alpha,
+		vp: -e*sin*alpha - oz*ozSinA,
+		vv: e*cos - ozSinA,
+	}
+}
+
+type spring struct{ pos, vel float64 }
+
+func (s *spring) step(target float64) {
+	d := s.pos - target
+	s.pos, s.vel = d*motion.pp+s.vel*motion.pv+target, d*motion.vp+s.vel*motion.vv
+}
+
+// advanceMotion steps every spring toward its target.
+func (m *Model) advanceMotion() {
+	m.cursorY.step(float64(m.cursor))
+	m.sea.step(math.Min(float64(m.burnPerMinute())/1_500_000.0, 1.0))
+	for _, p := range m.pills {
+		p.step(1)
+	}
+}
+
+// trackPills starts a spring for each agent newly on screen and forgets
+// the gone ones, so an agent that returns enters again.
+func (m *Model) trackPills() {
+	if m.pills == nil {
+		m.pills = map[fleet.Agent]*spring{}
+	}
+	seen := map[fleet.Agent]bool{}
+	for _, s := range m.sessions {
+		seen[s.Agent] = true
+		if m.pills[s.Agent] == nil {
+			m.pills[s.Agent] = &spring{}
+		}
+	}
+	for a := range m.pills {
+		if !seen[a] {
+			delete(m.pills, a)
+		}
+	}
+}
+
+// WithTheme selects the starting palette by name (fleet.toml `theme`).
+func (m Model) WithTheme(name string) Model {
+	m.theme = themeIndex(name)
+	applyTheme(themes[m.theme])
+	return m
 }
 
 // WithNotifier enables out-of-terminal escalation for blocked sessions.
@@ -160,6 +233,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animTickMsg:
 		m.frame++
 		m.advanceVoyage()
+		m.advanceMotion()
 		if m.flashFrames > 0 {
 			m.flashFrames--
 			if m.flashFrames == 0 {
@@ -175,6 +249,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err == nil {
 			m.sessions = msg.sessions
 			m.recordActivity()
+			m.trackPills()
 			m.escalateBlocked()
 			m.applySort()
 			m.clampCursor()
@@ -279,6 +354,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.dashboard = !m.dashboard
 	case "m":
 		m.monitor = !m.monitor
+	case "t":
+		m.theme = (m.theme + 1) % len(themes)
+		applyTheme(themes[m.theme])
+		m.flash = "theme " + themes[m.theme].Name
+		m.flashFrames = 20
 	case "y":
 		return m.answerSelected(true)
 	case "N":

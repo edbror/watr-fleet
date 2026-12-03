@@ -1,6 +1,9 @@
 # fleet.toml — put this at ~/.config/fleet/fleet.toml
 # Everything is optional; fleet works with zero config.
 
+# Palette: deep (default), synthwave, matrix, paper. Press t to cycle live.
+theme = "deep"
+
 # Register your own agents (or recolor built-ins).
 [agents.mybot]
 hex = "#FF00AA"
