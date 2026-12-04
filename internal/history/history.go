@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/edbror/watr-fleet/internal/adapter"
@@ -113,16 +114,23 @@ type Report struct {
 }
 
 // Report folds samples in [since, until) into costs and hours. Cost and tokens
-// are cumulative per session, so a session contributes its growth over the
-// window: last value inside it minus the last value seen before it.
+// are cumulative per session, so each sample contributes its increment over
+// the session's previous sample. The session ID is a tmux pane, so a new agent
+// in the same pane restarts the count: a drop is a reset and counts the new
+// value whole instead of subtracting.
 func (s *Store) Report(since, until time.Time) (Report, error) {
 	r := Report{Since: since, Until: until, Hours: map[string]float64{}}
+	// ponytail: the window scans every retained sample before until; bounded
+	// by retention. Narrow with a per-session "last before since" seek if it grows.
 	rows, err := s.db.Query(`
-		SELECT w.project, w.agent,
-		       w.cost  - COALESCE((SELECT MAX(p.cost_usd) FROM samples p WHERE p.session = w.session AND p.at < ?1), 0),
-		       w.tokens - COALESCE((SELECT MAX(p.tokens)  FROM samples p WHERE p.session = w.session AND p.at < ?1), 0)
-		FROM (SELECT session, MAX(project) project, MAX(agent) agent, MAX(cost_usd) cost, MAX(tokens) tokens
-		      FROM samples WHERE at >= ?1 AND at < ?2 GROUP BY session) w`, since.Unix(), until.Unix())
+		SELECT project, agent,
+		       SUM(CASE WHEN pc IS NULL OR cost_usd < pc THEN cost_usd ELSE cost_usd - pc END),
+		       SUM(CASE WHEN pt IS NULL OR tokens   < pt THEN tokens   ELSE tokens   - pt END)
+		FROM (SELECT at, project, agent, cost_usd, tokens,
+		             LAG(cost_usd) OVER w pc, LAG(tokens) OVER w pt
+		      FROM samples WHERE at < ?2
+		      WINDOW w AS (PARTITION BY session ORDER BY at, rowid))
+		WHERE at >= ?1 GROUP BY project, agent`, since.Unix(), until.Unix())
 	if err != nil {
 		return r, err
 	}
@@ -186,6 +194,8 @@ type Recorder struct {
 	store    *Store
 	interval time.Duration
 	last     time.Time
+	mu       sync.Mutex // guards queue against Close while a snapshot is in flight
+	closed   bool
 	queue    chan sample
 	done     chan struct{}
 }
@@ -203,13 +213,15 @@ func NewRecorder(src adapter.Source, store *Store, interval time.Duration) *Reco
 }
 
 // Snapshot passes the inner snapshot through, queueing a sample when due.
-// Callers are serialized by the UI (one snapshot in flight at a time).
+// After Close it only passes snapshots through.
 func (r *Recorder) Snapshot() ([]fleet.Session, error) {
 	sessions, err := r.Source.Snapshot()
 	if err != nil {
 		return sessions, err
 	}
-	if now := time.Now(); now.Sub(r.last) >= r.interval {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if now := time.Now(); !r.closed && now.Sub(r.last) >= r.interval {
 		r.last = now
 		select {
 		case r.queue <- sample{at: now, sessions: append([]fleet.Session(nil), sessions...)}:
@@ -230,14 +242,26 @@ func (r *Recorder) write() {
 			secs = min(s.at.Sub(prev).Seconds(), 2*r.interval.Seconds())
 		}
 		prev = s.at
-		_ = r.store.Record(s.at, secs, s.sessions) // ponytail: write errors are dropped; history is best-effort, never blocks monitoring
-		_ = r.store.Prune(s.at)
+		// History is best-effort: errors go to fleet.log, never to the dashboard.
+		if err := r.store.Record(s.at, secs, s.sessions); err != nil {
+			adapter.Log().Printf("history: record: %v", err)
+		}
+		if err := r.store.Prune(s.at); err != nil {
+			adapter.Log().Printf("history: prune: %v", err)
+		}
 	}
 }
 
 // Close flushes pending samples and closes the database.
 func (r *Recorder) Close() error {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return nil
+	}
+	r.closed = true
 	close(r.queue)
+	r.mu.Unlock()
 	<-r.done
 	return r.store.Close()
 }
