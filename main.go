@@ -26,6 +26,7 @@ func main() {
 	seed := flag.Int64("seed", 7, "seed for the demo fleet")
 	claudeRoot := flag.String("claude-root", adapter.DefaultClaudeRoot(), "Claude Code transcripts directory")
 	grokRoot := flag.String("grok-root", adapter.DefaultGrokRoot(), "Grok Build sessions directory")
+	openCodeURL := flag.String("opencode-url", adapter.DefaultOpenCodeURL, "OpenCode server address (opencode serve, API v1)")
 	hookLogPath := flag.String("hook-log", adapter.DefaultHookLogPath(), "fleet hook events file")
 	configPath := flag.String("config", config.DefaultPath(), "fleet.toml path")
 	flag.Parse()
@@ -47,7 +48,7 @@ func main() {
 	}
 	applyConfig(cfg)
 
-	source, err := buildSource(*demo, *seed, *claudeRoot, *grokRoot, *hookLogPath)
+	source, err := buildSource(*demo, *seed, *claudeRoot, *grokRoot, *hookLogPath, *openCodeURL)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fleet:", err)
 		os.Exit(1)
@@ -79,8 +80,8 @@ func applyConfig(cfg config.Config) {
 
 // buildSource composes the fleet view: tmux and native terminals
 // (iTerm2/Kitty/WezTerm, when installed) discover sessions, and the
-// Claude Code and Grok Build sources enrich matching sessions with real telemetry.
-func buildSource(demo bool, seed int64, claudeRoot, grokRoot, hookLogPath string) (adapter.Source, error) {
+// Claude Code, Grok Build and OpenCode sources enrich matching sessions with real telemetry.
+func buildSource(demo bool, seed int64, claudeRoot, grokRoot, hookLogPath, openCodeURL string) (adapter.Source, error) {
 	if demo {
 		return adapter.NewDemoFleet(seed), nil
 	}
@@ -93,5 +94,5 @@ func buildSource(demo bool, seed int64, claudeRoot, grokRoot, hookLogPath string
 		sources = append([]adapter.Source{tmux}, sources...)
 	}
 	claude := adapter.NewClaudeSource(claudeRoot, adapter.NewHookLog(hookLogPath))
-	return adapter.NewMultiSource(append(sources, claude, adapter.NewGrokSource(grokRoot))...), nil
+	return adapter.NewMultiSource(append(sources, claude, adapter.NewGrokSource(grokRoot), adapter.NewOpenCodeSource(openCodeURL))...), nil
 }
