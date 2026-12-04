@@ -28,3 +28,8 @@ threshold_seconds = 30
 # Raise it on slow machines or for agents that pause long while streaming.
 [tmux]
 stable_after_seconds = 3
+
+# Persistent history (SQLite at ~/.local/share/fleet/fleet.db), read by `fleet report`.
+[history]
+enabled = true
+retention_days = 90
