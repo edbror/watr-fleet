@@ -2,12 +2,15 @@
 //
 //	fleet          monitor agents running in tmux
 //	fleet --demo   simulated fleet, demoable anywhere
+//	fleet report   today's cost and hours from history (--week for 7 days)
 package main
 
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -15,11 +18,15 @@ import (
 	"github.com/edbror/watr-fleet/internal/buildinfo"
 	"github.com/edbror/watr-fleet/internal/config"
 	"github.com/edbror/watr-fleet/internal/fleet"
+	"github.com/edbror/watr-fleet/internal/history"
 	"github.com/edbror/watr-fleet/internal/notify"
 	"github.com/edbror/watr-fleet/internal/ui"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "report" {
+		os.Exit(runReport(os.Args[2:], os.Stdout, history.DefaultPath()))
+	}
 	showVersion := flag.Bool("version", false, "print version and exit")
 	demo := flag.Bool("demo", false, "run with a simulated fleet")
 	refresh := flag.Duration("refresh", 800*time.Millisecond, "dashboard refresh interval")
@@ -53,6 +60,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	source, closeHistory := withHistory(cfg, source, history.DefaultPath())
+
 	notifier := &notify.Notifier{
 		Threshold: time.Duration(cfg.Notify.ThresholdSeconds) * time.Second,
 		NtfyTopic: cfg.Notify.NtfyTopic,
@@ -60,10 +69,70 @@ func main() {
 	}
 	model := ui.NewModel(source, *refresh).WithNotifier(notifier).WithTheme(cfg.Theme)
 	program := tea.NewProgram(model, tea.WithAltScreen())
-	if _, err := program.Run(); err != nil {
+	_, err = program.Run()
+	closeHistory()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "fleet:", err)
 		os.Exit(1)
 	}
+}
+
+// historyInterval is how often a row per session lands in fleet.db.
+const historyInterval = 30 * time.Second
+
+// withHistory records snapshots into fleet.db unless [history] is disabled.
+// A database that fails to open degrades to in-memory monitoring, never to a
+// dead dashboard.
+func withHistory(cfg config.Config, source adapter.Source, dbPath string) (adapter.Source, func()) {
+	if !cfg.History.Enabled || dbPath == "" {
+		return source, func() {}
+	}
+	store, err := history.Open(dbPath, time.Duration(cfg.History.RetentionDays)*24*time.Hour)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fleet: history disabled:", err)
+		return source, func() {}
+	}
+	rec := history.NewRecorder(source, store, historyInterval)
+	var once sync.Once
+	return rec, func() { once.Do(func() { rec.Close() }) }
+}
+
+// runReport prints today's (or the last week's) costs and hours from fleet.db.
+func runReport(args []string, out io.Writer, dbPath string) int {
+	fs := flag.NewFlagSet("report", flag.ContinueOnError)
+	week := fs.Bool("week", false, "cover the last 7 days instead of today")
+	configPath := fs.String("config", config.DefaultPath(), "fleet.toml path")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fleet: bad config:", err)
+		return 1
+	}
+	if _, err := os.Stat(dbPath); err != nil {
+		fmt.Fprintln(os.Stderr, "fleet: no history yet at", dbPath)
+		return 1
+	}
+	store, err := history.Open(dbPath, time.Duration(cfg.History.RetentionDays)*24*time.Hour)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fleet:", err)
+		return 1
+	}
+	defer store.Close()
+	now := time.Now()
+	y, m, d := now.Date()
+	since := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	if *week {
+		since = since.AddDate(0, 0, -6)
+	}
+	r, err := store.Report(since, now.Add(time.Second))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fleet:", err)
+		return 1
+	}
+	fmt.Fprint(out, ui.RenderReport(r, cfg.Theme))
+	return 0
 }
 
 // applyConfig registers custom agents, pricing overrides and tmux tuning.
