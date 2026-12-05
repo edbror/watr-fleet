@@ -34,7 +34,10 @@ go install github.com/edbror/watr-fleet@latest
 ```bash
 fleet          # then press n: pick an agent, pick a directory — fleet runs it
 fleet --demo   # simulated fleet, demoable anywhere
+fleet report   # today's cost per project/agent and hours blocked vs working (--week for 7 days)
 ```
+
+fleet keeps a history in `~/.local/share/fleet/fleet.db` (SQLite, one row per session every 30s, 90-day retention). Turn it off with `[history] enabled = false` in `fleet.toml`.
 
 fleet manages sessions for you (tmux under the hood, never in your face): `n` launches a new agent, `enter` drops you in, `ctrl-b d` brings you back, `x` (twice) sinks it. Agents already running in tmux are discovered automatically too.
 

@@ -118,6 +118,9 @@ func pricingLog() *log.Logger {
 	return logger
 }
 
+// Log is fleet.log, for packages that must not write to the dashboard's terminal.
+func Log() *log.Logger { return pricingLog() }
+
 // OverridePricing replaces one model family's (or model's) rates (fleet.toml).
 func OverridePricing(family string, input, output, cacheRead, cacheWrite float64) {
 	loadLocalPricing()

@@ -16,6 +16,17 @@ type Config struct {
 	Notify  NotifyConfig           `toml:"notify"`
 	Tmux    TmuxConfig             `toml:"tmux"`
 	Theme   string                 `toml:"theme"` // deep, synthwave, matrix, paper
+	History HistoryConfig          `toml:"history"`
+}
+
+// HistoryConfig controls the SQLite history at ~/.local/share/fleet/fleet.db.
+//
+//	[history]
+//	enabled = true
+//	retention_days = 90
+type HistoryConfig struct {
+	Enabled       bool `toml:"enabled"`
+	RetentionDays int  `toml:"retention_days"`
 }
 
 // AgentConfig registers a custom agent or overrides a built-in one.
@@ -74,8 +85,9 @@ func DefaultPath() string {
 // Load reads the config file; a missing file yields usable defaults.
 func Load(path string) (Config, error) {
 	cfg := Config{
-		Notify: NotifyConfig{ThresholdSeconds: 30},
-		Tmux:   TmuxConfig{StableAfterSeconds: 3},
+		Notify:  NotifyConfig{ThresholdSeconds: 30},
+		Tmux:    TmuxConfig{StableAfterSeconds: 3},
+		History: HistoryConfig{Enabled: true, RetentionDays: 90},
 	}
 	if path == "" {
 		return cfg, nil
@@ -88,6 +100,9 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.Tmux.StableAfterSeconds <= 0 {
 		cfg.Tmux.StableAfterSeconds = 3
+	}
+	if cfg.History.RetentionDays <= 0 {
+		cfg.History.RetentionDays = 90
 	}
 	return cfg, nil
 }
