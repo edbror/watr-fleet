@@ -5,7 +5,7 @@
 **Destination:** `github.com/edbror/watr-fleet`
 **The asset:** a short loop of `fleet --demo` running — the attention queue reordering, the dashboard (`d`) with token flow and context pressure. That GIF is what makes people run one command.
 
-> Honesty line, lead with it everywhere: **v0.10.9, pre-release.** Deep telemetry (real tokens/cost/context pressure) is richest for Claude Code today via its on-disk transcripts; the other 24+ CLIs are detected via tmux (presence + activity) with richer per-agent telemetry on the roadmap. Say that plainly — this crowd rewards it and punishes the opposite.
+> Honesty line, lead with it everywhere: **v0.10.9, pre-release.** Deep telemetry (real tokens/cost/context pressure) comes from Claude Code transcripts, OpenCode's local server API and Grok Build session files (tokens only); the other CLIs are detected via tmux (presence + activity), with ACP on the roadmap. Say that plainly — this crowd rewards it and punishes the opposite.
 
 ---
 
@@ -57,7 +57,7 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 > - **Telemetry:** real tokens, cost, burn rate, throughput, context-window pressure — htop for agents.
 > - **Dashboard mode** (`d`): token flow, cost distribution, context pressure across the fleet.
 >
-> How it detects agents, honestly: it reads tmux and identifies CLIs by process name *and* by walking the process tree (so a node/python-launched agent is identified by its script, not hidden behind the interpreter) — that's 24+ CLIs. The *deep* telemetry (exact tokens/cost/context) comes today from Claude Code, because its transcripts are on disk and parseable, plus an optional hook for an exact "needs you" signal. For the rest, tmux gives presence + activity now; richer per-agent telemetry (Grok Build headless JSON, OpenCode's server API, ACP as a universal layer) is the roadmap. I'd rather draw that line than blur it.
+> How it detects agents, honestly: it reads tmux and identifies CLIs by process name *and* by walking the process tree (so a node/python-launched agent is identified by its script, not hidden behind the interpreter) — that's 24+ CLIs. The deep telemetry depends on what each agent leaves on disk or exposes: Claude Code's transcripts give exact tokens, cost and context, plus an optional hook for an exact "needs you" signal; OpenCode's local server API gives tokens, cost and context; Grok Build's session files give tokens but no cost. For every other CLI, tmux gives presence + activity today, and ACP as a universal layer is the roadmap (the adapter is written, not wired yet). I'd rather draw that line than blur it.
 >
 > Try it with nothing running:
 > `go install github.com/edbror/watr-fleet@latest` (or `brew install edbror/tap/watr-fleet`), then `fleet --demo`. Plain `fleet` discovers your real tmux + Claude Code sessions.
@@ -91,7 +91,7 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 >
 > The Go bits this sub might care about:
 > - **Agent detection** walks the process tree from tmux panes, so a `node`- or `python`-launched agent is identified by the script it's actually running rather than the interpreter. ~24 CLIs mapped so far.
-> - **Telemetry** for Claude Code comes from parsing its on-disk transcripts (`~/.claude/projects`) for real token/cost/context numbers, with an optional hook file for an exact "needs-you" event. Other agents are presence/activity via tmux today; a source interface (`adapter.Source`, composed via a multi-source) is there so new backends — Grok Build headless JSON, OpenCode's server API, eventually ACP — plug in without touching the UI.
+> - **Telemetry** for Claude Code comes from parsing its on-disk transcripts (`~/.claude/projects`) for real token/cost/context numbers, with an optional hook file for an exact "needs-you" event. The same source interface (`adapter.Source`, composed via a multi-source) also reads Grok Build's session files for tokens and OpenCode's local server API for tokens, cost and context, so a new backend plugs in without touching the UI. Every other CLI is presence/activity via tmux today, and the ACP adapter is written but not wired yet.
 > - Single static binary, `CGO_ENABLED=0`, GoReleaser + Homebrew tap.
 >
 > `go install github.com/edbror/watr-fleet@latest`, then `fleet --demo` for a simulated fleet (deterministic seed, so it's demoable anywhere). Code: **github.com/edbror/watr-fleet**
@@ -104,7 +104,7 @@ Skip r/programming (removes almost all self-promo) and the AI hype subs (they'll
 
 **"Doesn't [session manager / tmux / Zellij] already do this?"** → Those show you the panes — visibility. Fleet is about *triage*: one queue of what's blocked waiting on you, ranked, answerable in place, plus cost/context telemetry you don't get from a pane list. Complementary, not a replacement — it reads your existing tmux.
 
-**"Does it really work with all those agents, or just Claude?"** → Two layers, and I try to be clear about it. Detection (is this agent running, is it active) works across 24+ CLIs via tmux + process-tree walk. Deep telemetry (exact tokens/cost/context) is Claude Code today because its transcripts are on disk. Broader per-agent telemetry is the roadmap (Grok Build, OpenCode API, ACP). I won't claim more than that.
+**"Does it really work with all those agents, or just Claude?"** → Two layers, and I try to be clear about it. Detection (is this agent running, is it active) works across 24+ CLIs via tmux + process-tree walk. Deep telemetry (exact tokens/cost/context) works today for Claude Code (transcripts on disk), OpenCode (its local server API) and Grok Build (session files, tokens only, it reports no cost). For the rest it's presence and activity, and ACP is the roadmap. I won't claim more than that.
 
 **"How does the y/n approval actually reach the agent?"** → The selected session's prompt is answered through its tmux pane — Fleet sends the keystroke to the right pane so you don't have to switch to it. Happy to go into the plumbing.
 

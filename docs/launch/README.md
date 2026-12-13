@@ -33,9 +33,10 @@ de semana. Martes a jueves por la mañana es la ventana.
 ## Línea de honestidad — va en todos lados
 
 **v0.10.9, pre-release.** La telemetría profunda (tokens, costo y presión de
-contexto reales) hoy sale de Claude Code, porque sus transcripts están en disco
-y se pueden parsear. Los otros 24+ CLIs se detectan por tmux: presencia y
-actividad. Decirlo de frente gana más de lo que cuesta, y en HN lo contrario se
+contexto reales) hoy sale de tres agentes: Claude Code por sus transcripts en
+disco, OpenCode por la API de su servidor local, y Grok Build por sus archivos
+de sesión, que traen tokens y no costo. Los demás CLIs se detectan por tmux:
+presencia y actividad. Decirlo de frente gana más de lo que cuesta, y en HN lo contrario se
 castiga.
 
 ## Verificado el 2026-09-04

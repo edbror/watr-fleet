@@ -61,6 +61,15 @@ v0.10.9, pre-release. The part I trust least is detection: every agent signals "
 Link in comments.
 ```
 
+**First comment (English version):**
+```
+github.com/edbror/watr-fleet
+
+brew install edbror/tap/watr-fleet && fleet --demo
+
+Built on the Charm stack (Bubble Tea + Lip Gloss). MIT.
+```
+
 ---
 
 ## Versión corta  (si prefieres algo de 4 líneas)
