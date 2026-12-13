@@ -72,7 +72,7 @@ Fleet does three things:
 • Telemetry — real tokens, cost, burn rate, context-window pressure. htop for agents.
 • Dashboard mode — token flow and cost distribution across the whole fleet.
 
-Where I have to be straight with you: it identifies 24+ agent CLIs through tmux and by walking the process tree, so a node- or python-launched agent gets identified by the script it's running instead of hiding behind the interpreter. But the deep telemetry — exact tokens, cost, context — comes from Claude Code today, because its transcripts sit on disk and are parseable. For everything else you get presence and activity now. Grok Build's headless JSON, OpenCode's server API and ACP as a universal layer are the roadmap. I'd rather draw that line than blur it.
+Where I have to be straight with you: it identifies 24+ agent CLIs through tmux and by walking the process tree, so a node- or python-launched agent gets identified by the script it's running instead of hiding behind the interpreter. But the deep telemetry (exact tokens, cost, context) only exists for three of them today: Claude Code through its on-disk transcripts, OpenCode through its local server API, and Grok Build through its session files, which carry tokens and no cost. For everything else you get presence and activity now, and ACP as a universal layer is the roadmap. I'd rather draw that line than blur it.
 
 You can try it with nothing running:
 
@@ -92,7 +92,7 @@ It's v0.10.9 and pre-release. The detection heuristics are the young part — ev
 > Esos manejan sesiones — crearlas, nombrarlas, saltar entre ellas. Fleet no compite ahí; de hecho corre encima de tmux. La diferencia es que responde dos preguntas que un gestor de sesiones no se plantea: cuál de tus agentes está trabado esperándote ahora mismo, y cuánto te está costando la flota mientras no la ves.
 
 **"¿Soporta [agente X]?"**
-> Presencia y actividad, casi seguro — detecta 24+ CLIs por nombre de proceso y recorriendo el árbol de procesos. Telemetría profunda (tokens, costo, contexto exacto), hoy solo Claude Code. Si corres X, ábreme un issue con cómo se ve tu prompt de confirmación: eso es exactamente lo que necesito para mapearlo bien.
+> Presencia y actividad, casi seguro — detecta 24+ CLIs por nombre de proceso y recorriendo el árbol de procesos. Telemetría profunda (tokens, costo, contexto exacto), hoy Claude Code, OpenCode y Grok Build (este último solo tokens). Si corres X, ábreme un issue con cómo se ve tu prompt de confirmación: eso es exactamente lo que necesito para mapearlo bien.
 
 **"¿Manda mis datos a algún lado?"**
 > No. Lee tmux y archivos locales, y no hace ninguna llamada de red. Binario estático, `CGO_ENABLED=0`, MIT — el código está completo en el repo.

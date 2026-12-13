@@ -22,9 +22,9 @@ This is the part worth being honest about, because "monitors all your agents" ca
 
 Fleet finds agents two ways. It reads **tmux** and identifies agent CLIs by process name *and* by walking the process tree — so a Python- or Node-launched agent gets identified by the script it's running, not hidden behind `node`. That's how it detects 24+ agent CLIs: Claude Code, Codex, Gemini, Crush, Aider, Cursor Agent, Goose, OpenCode, Grok, Kimi, Antigravity, Kiro, and more.
 
-The **deep** telemetry — exact tokens, real cost, context pressure — comes today from Claude Code, because its transcripts (`~/.claude/projects`) are on disk and parseable, and an optional hook gives an exact "this session needs you" signal. For the rest of the fleet, tmux detection gives you presence and activity now; richer per-agent telemetry is the roadmap, not a claim about today. We'd rather tell you where the line is than pretend it isn't there.
+The **deep** telemetry (exact tokens, real cost, context pressure) comes from three agents today. Claude Code's transcripts (`~/.claude/projects`) are on disk and parseable, and an optional hook gives an exact "this session needs you" signal. OpenCode's local server API reports tokens, cost and context, and Grok Build's session files report tokens, with no cost. For the rest of the fleet, tmux detection gives you presence and activity. We'd rather tell you where the line is than pretend it isn't there.
 
-That roadmap is Grok Build (headless JSON + ACP), the OpenCode server API, and eventually [ACP](https://agentclientprotocol.com) as a universal layer so every agent reports the same way.
+The roadmap is [ACP](https://agentclientprotocol.com) as a universal layer so every agent reports the same way. The adapter is written and not wired yet.
 
 ## Try it in five seconds
 
