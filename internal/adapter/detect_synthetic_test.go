@@ -6,6 +6,7 @@ import (
 	"github.com/edbror/watr-fleet/internal/fleet"
 )
 
+// Fixtures for the per-agent `detectors` table in tmux.go.
 // Synthetic panes written from each CLI's documented prompt wording. They
 // are NOT WE-544 captures; replace them when real captures exist.
 var syntheticPanes = map[fleet.Agent]map[fleet.Status]string{
