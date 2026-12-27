@@ -149,6 +149,58 @@ var (
 			working:  regexp.MustCompile(`(?i)(working|thinking|generating|⣾|⣽|⣻|◍)`),
 			errored:  regexp.MustCompile(`(?i)(error:|failed)`),
 		},
+		// ponytail: the entries below are built from each CLI's documented
+		// prompt wording, not from WE-544 pane captures (none exist yet).
+		// Rules: needsYou keys on the dialog's own option text (never a lone
+		// "permission"/"error" word a 403 or a test run can print); errored
+		// never uses bare "error:" or "rate limit". Swap in real-capture
+		// regexes once WE-544 lands.
+		"codex": {
+			needsYou: regexp.MustCompile(`(?i)(would you like to (run|make|apply) the following|yes, proceed|tell codex what to do differently)`),
+			working:  regexp.MustCompile(`(?i)(esc to interrupt|•\s*working\b)`),
+			// "■ Conversation interrupted" is the user pressing Esc, not a
+			// failure, so only named transport/quota failures count.
+			errored: regexp.MustCompile(`■\s*(?i:stream error|unexpected status|exceeded retry limit|you've hit your usage limit)`),
+		},
+		"qwen": {
+			needsYou: regexp.MustCompile(`(?i)(yes, allow once|yes, allow always|waiting for user confirmation)`),
+			working:  regexp.MustCompile(`(?i)esc to cancel`),
+			errored:  regexp.MustCompile(`(?i)✕\s*\[api error`),
+		},
+		"kimi": {
+			needsYou: regexp.MustCompile(`(?i)(requesting approval to|approve for this session)`),
+			working:  regexp.MustCompile(`(?i)(thinking|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?i)(llm provider error|api status error)`),
+		},
+		"hermes": {
+			needsYou: regexp.MustCompile(`(?i)(dangerous command|\[o\]nce\b.*\[d\]eny)`),
+			working:  regexp.MustCompile(`(?i)(thinking|pondering|computing)`),
+			errored:  regexp.MustCompile(`(?i)(api call failed after \d+ retries|max retries exceeded)`),
+		},
+		fleet.AgentPi: {
+			// pi has no built-in permission gate; only a y/n question that
+			// is the very last thing on screen is a live prompt.
+			needsYou: regexp.MustCompile(`(?i)(\(y/n\)|\[y/n\])\s*\z`),
+			working:  regexp.MustCompile(`(?i)(working\.\.\.|esc to (abort|interrupt))`),
+			errored:  regexp.MustCompile(`(?i)(overloaded_error|\bapi error\b)`),
+		},
+		"kiro": {
+			needsYou: regexp.MustCompile(`(?i)(\[y/n/t\]|allow this action\?)`),
+			working:  regexp.MustCompile(`(?i)(thinking\.\.\.|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?i)(having trouble responding|throttlingexception)`),
+		},
+		"crush": {
+			// "Permission Required" alone shows up in plain 403 bodies; the
+			// dialog is only real with its buttons underneath.
+			needsYou: regexp.MustCompile(`(?s)Permission Required.*Allow for Session.*Deny`),
+			working:  regexp.MustCompile(`(?i)(thinking\.\.\.|generating|summarizing)`),
+			errored:  regexp.MustCompile(`(?i)(provider error|request failed with status \d{3})`),
+		},
+		fleet.AgentGrok: {
+			needsYou: regexp.MustCompile(`(?i)(do you want to proceed with this|don't ask again this session)`),
+			working:  regexp.MustCompile(`(?i)(esc to interrupt|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])`),
+			errored:  regexp.MustCompile(`(?i)(rate limit reached|grok api error)`),
+		},
 	}
 )
 
